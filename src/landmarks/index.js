@@ -1,0 +1,7 @@
+// Registry: one builder file per landmark (src/landmarks/<slug>.js). A missing or broken file is reported in
+// window.sim.landmarks and the ordinary extruded building stays in its place.
+export const LANDMARKS = [
+  'old-quadrangle', 'old-arts', 'wilson-hall', 'baillieu-library', 'south-lawn', 'arts-west', 'glyn-davis', 'potter-museum',
+  'union-house', 'redmond-barry', 'elisabeth-murdoch', 'john-medley', 'grainger-museum', 'gatekeepers-cottage',
+  'sidney-myer-asia', 'old-engineering', 'old-geology', 'university-house',
+];
