@@ -8,4 +8,8 @@ export const LANDMARKS = [
   'arts-cultural',
   'peter-hall',
   'beaurepaire', 'nona-lee',
+  'building-168', 'david-caro',
+  'electrical-eng', 'old-metallurgy',
+  'alan-gilbert', 'law-building',
+  'system-garden',
 ];

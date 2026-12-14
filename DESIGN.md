@@ -37,3 +37,6 @@ Also: newer buildings are modelled as they are today (Wilson Hall is the post-19
 ## Added after first review
 Building 189 and the amphitheatre, Student Pavilion, Arts & Cultural Building, Peter Hall, Chemistry (both wings),
 University Oval, Beaurepaire Centre, Nona Lee Sports Centre. Mapped stairways are modelled campus-wide.
+
+Third pass: Building 168 and the ERC, David Caro, Electrical Engineering, Old Metallurgy, Alan Gilbert, Law,
+the System Garden, stair levels and styles, grounds detail between buildings, track lanes, the welcome sign.

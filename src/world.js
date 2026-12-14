@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U, worldMaterial, shaderMaterial, casts } from './shading.js';
 import { Kit, area, insideRing, obb, SURF } from './kit.js';
 import { PALETTE as P } from './palette.js';
-import { applyPatches } from './levels.js';
+import { applyPatches, planStairs } from './levels.js';
 
 export async function loadData() {
   const [world, hbuf] = await Promise.all([
@@ -199,7 +199,7 @@ export function buildGround(scene, world, renderer, phone) {
       const a = j * m.nx + i, b = a + 1, c = a + m.nx, d = c + 1;
       const cx = m.x0 + i * m.step, cz = m.z0 + j * m.step;
       if (!keep(cx, cz, m.step)) continue;
-      const cut = uvOf && (world.patches || []).some(({ box }) => cx - 4 < box[2] && cx + m.step + 4 > box[0] && cz - 4 < box[3] && cz + m.step + 4 > box[1]);
+      const cut = uvOf && (world.patches || []).some(({ box, fine }) => fine !== false && cx - 4 < box[2] && cx + m.step + 4 > box[0] && cz - 4 < box[3] && cz + m.step + 4 > box[1]);
       if (!cut) { idx.push(a, c, b, b, c, d); continue; }
       const N = 10, first = pos.length / 3;
       for (let v = 0; v <= N; v++) for (let u = 0; u <= N; u++) {
@@ -251,6 +251,11 @@ export async function loadLandmarks(scene, world, only = null) {
     }
   }
   applyPatches(world, patches);
+  // then the mapped stairways: real level changes for them, before anything is built on the ground
+  const stairs = (world.stairs = planStairs(world, new Set(mods.flatMap(([, lm]) => lm.replaces || []))));
+  applyPatches(world, stairs.patches);
+  out.colliders.push(...stairs.colliders);
+  out.clear.push(...stairs.clear);
   for (const [slug, lm] of mods) {
     try {
       const kit = new Kit();

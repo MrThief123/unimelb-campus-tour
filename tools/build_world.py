@@ -160,16 +160,73 @@ for i, w in ways.items():
     p = dp(pts(w), 0.4)
     if len(p) < 2 or not in_core(p): continue
     roads.append({'p': [[round(x, 2), round(z, 2)] for x, z in p], 'w': num(t.get('width', '')) or ROAD_W[k], 'k': k, 's': t.get('surface', '')})
-# stairways, kept separately so they can be modelled as treads
-steps = []
+# stairways, kept separately so they can be modelled as treads (styles and levels: src/stairs.js, src/levels.js)
+# Buildings whose flights get sandstone or brick cheek walls (the look of the heritage buildings in photos).
+STONE_B = ('r15584008', 'w22952361', 'r17943810', 'w6497755', 'w1151933132', 'w23716941')
+BRICK_B = ('w23766711', 'w23766470', 'w1262053939', 'w448595287', 'w23023971')
+# Per-way decisions (OSM way id): flights that cannot be made to make sense, and special structures.
+STAIR_FIX = {
+    113112482: {'mode': 'omit'},    # McCoy: mapped inside the footprint (an upper-level stair)
+    1158406559: {'mode': 'omit'},   # inside the Electrical Engineering footprint
+    1200032336: {'mode': 'omit'},   # 29 steps to the Student Pavilion's upper floor, on flat forecourt
+    177480151: {'mode': 'omit'},    # 26 steps in 4 m up to the David Caro over-bridge (bridge not modelled here)
+    **{i: {'mode': 'omit'} for i in (1306136929, 1306136932, 1306136934, 1306136947, 1306136949, 1306136953, 1306136955)},  # Old Geology well: drawn by that landmark
+    1154705755: {'mode': 'well'},   # 19 steps down into the car park
+    1196295524: {'mode': 'open'},   # metal stair on the side of 757 Swanston Street
+    293944930: {'n': 4}, 368385913: {'n': 3},    # no step_count mapped
+}
+def clearance(p):
+    """Widest flight (m) that fits between the building walls beside the line p."""
+    best = 9.0
+    for (ax, az), (bx, bz) in zip(p, p[1:]):
+        L = math.dist((ax, az), (bx, bz)) or 1; nx, nz = -(bz - az) / L, (bx - ax) / L
+        for t in (0.3, 0.5, 0.7):
+            x, z = ax + (bx - ax) * t, az + (bz - az) * t
+            for side in (-1, 1):
+                for k in range(3, 26):
+                    d = k * 0.1
+                    if any(inside(x + nx * side * d, z + nz * side * d, b['r']) for b in buildings): best = min(best, 2 * d - 0.3); break
+    return best
+def near_ids(p, ids, m=14):
+    mx, mz = p[len(p) // 2]; ex, ez = (p[0][0] + p[-1][0]) / 2, (p[0][1] + p[-1][1]) / 2
+    for b in buildings:
+        if b['id'].split('.')[0] not in ids: continue
+        for (ax, az), (bx, bz) in zip(b['r'], b['r'][1:] + b['r'][:1]):
+            u = max(0, min(1, ((ex - ax) * (bx - ax) + (ez - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 + 1e-9)))
+            if math.hypot(ex - ax - u * (bx - ax), ez - az - u * (bz - az)) < m: return True
+    return False
+raw = []
 for i, w in ways.items():
     t = w.get('tags', {})
     if t.get('highway') != 'steps' or t.get('tunnel') == 'yes' or t.get('indoor') == 'yes' or t.get('conveying'): continue
     if (num(t.get('layer', '0')) or 0) < 0 or (num(t.get('level', '0')) or 0) < 0: continue
     p = dp(pts(w), 0.3)
     if len(p) < 2 or not in_core(p): continue
-    steps.append({'p': [[round(x, 2), round(z, 2)] for x, z in p], 'w': num(t.get('width', '')) or ROAD_W['steps'],
-                  'n': int(num(t.get('step_count', '')) or 0), 'rail': t.get('handrail') == 'yes'})
+    up = {'up': 1, 'down': -1}.get(t.get('incline'), 0)
+    raw.append({'id': i, 'p': p, 't': t, 'up': up, 'n': int(num(t.get('step_count', '')) or 0)})
+# join flights mapped in two pieces (end to start, same climb)
+for a in list(raw):
+    for b in list(raw):
+        if a is not b and a in raw and b in raw and a['up'] == b['up'] != 0 and math.dist(a['p'][-1], b['p'][0]) < 0.05:
+            a['p'] = a['p'] + b['p'][1:]; a['n'] += b['n']; raw.remove(b)
+steps = []
+for q in raw:
+    t, p, fix = q['t'], q['p'], STAIR_FIX.get(q['id'], {})
+    surface = t.get('surface', '')
+    tread = {'concrete': 'concrete', 'wood': 'timber', 'metal': 'metal', 'asphalt': 'asphalt', 'tiles': 'brick'}.get(surface, 'paver')
+    heritage, brick = near_ids(p, STONE_B), near_ids(p, BRICK_B)
+    side = 'sandstone' if heritage else 'brick' if brick else 'concrete' if tread in ('concrete', 'asphalt', 'timber') else 'bluestone'
+    if heritage and tread == 'paver' or brick and tread == 'paver': tread = 'bluestone'
+    if tread == 'paver' and (near_ids(p, ('w22871271',), 25) or near_ids(p, ('w301866004', 'w23716941'), 20)): tread, side = 'precast', 'concrete'
+    width = num(t.get('width', ''))
+    if not width:
+        width = {'bluestone': 3.0, 'paver': 3.0, 'precast': 2.8, 'concrete': 2.2, 'asphalt': 2.2, 'brick': 2.0, 'timber': 1.8, 'metal': 1.2}[tread]
+        width = max(1.2, min(width, clearance(p)))
+    n = fix.get('n', q['n'])
+    rail = {'yes': True, 'no': False}.get(t.get('handrail'))
+    steps.append({'id': q['id'], 'p': [[round(x, 2), round(z, 2)] for x, z in p], 'w': round(width, 2), 'n': n,
+                  'up': q['up'], 'rail': rail if rail is not None else n >= 5, 'surface': surface, 'tread': tread, 'side': side,
+                  **({'mode': fix['mode']} if 'mode' in fix else {})})
 def cover(t):
     if t.get('natural') == 'water' or t.get('amenity') == 'fountain' or t.get('leisure') == 'swimming_pool': return 'water'
     if t.get('leisure') == 'pitch': return 'pitch'

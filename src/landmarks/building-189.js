@@ -45,7 +45,7 @@ const STAIRS = [
   [[309.83, 32.18], [308.12, 31.93], 2.6, EAST, L1],       // 5 steps
   [[314.69, 61.04], [314.47, 62.34], 2.6, -0.2, 0.4],      // 4 steps
 ];
-const NEIGHBOURS = ['w23766620', 'w23766613', 'w1154158296', 'w591457114'];
+const NEIGHBOURS = ['w591457114'];
 
 const clamp = (t) => Math.max(0, Math.min(1, t));
 const lerp = (a, b, t) => a + (b - a) * clamp(t);
