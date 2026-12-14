@@ -18,4 +18,5 @@ export const LANDMARKS = [
   'lawn-levels',
   'engineering-workshops',
   'building-1888',
+  'tennis-courts',
 ];
