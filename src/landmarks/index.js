@@ -32,4 +32,5 @@ export const LANDMARKS = [
   'fbe',
   'the-spot',
   'business-school',
+  'graduate-house',
 ];
