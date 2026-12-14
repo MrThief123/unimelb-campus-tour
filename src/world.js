@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { U, worldMaterial, shaderMaterial, casts } from './shading.js';
 import { Kit, area, insideRing, obb, SURF } from './kit.js';
 import { PALETTE as P } from './palette.js';
+import { applyPatches } from './levels.js';
 
 export async function loadData() {
   const [world, hbuf] = await Promise.all([
@@ -28,11 +29,37 @@ const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c
 const pick = (list, h) => list[h % list.length];
 function styleOf(b) {
   const h = hash(b.id), uni = b.kind === 'university' || b.ref || /college|library|school|centre|building/i.test(b.name || '');
-  if (b.id === 'w22952317') return { wall: P.creamBrick, roof: P.lead, fh: 3.9, bay: 3.2 };
+  if (b.id === 'w22952317') return { wall: P.creamBrick, detail: true, roof: P.lead, fh: 3.9, bay: 3.2 };
   if (uni) return { wall: pick([P.sandstone, P.redBrick, P.creamBrick, P.brownBrick, P.render, P.concrete, P.redBrick], h),
-    roof: pick([P.slate, P.lead, P.concrete], h >> 4), fh: 3.6, bay: pick([2.6, 3.0, 3.4], h >> 7) };
+    roof: pick([P.slate, P.lead, P.concrete], h >> 4), detail: true, fh: 3.6, bay: pick([2.6, 3.0, 3.4], h >> 7) };
   return { wall: pick([P.redBrick, P.brownBrick, P.render, P.creamBrick, 0xb8856a, 0xc9b9a2], h),
     roof: pick([P.terracotta, P.slate, 0x8d8780, P.terracotta], h >> 4), fh: 3.1, bay: pick([2.4, 2.8], h >> 7) };
+}
+/** A ledge standing `out` metres proud of the wall a->b between heights lo and hi (front, top and underside). */
+function band(kit, v, n, ax, az, bx, bz, lo, hi, out, color) {
+  const ox = n.x * out, oz = n.z * out, up = new THREE.Vector3(0, 1, 0), down = new THREE.Vector3(0, -1, 0);
+  kit.quad(v(ax + ox, lo, az + oz), v(bx + ox, lo, bz + oz), v(bx + ox, hi, bz + oz), v(ax + ox, hi, az + oz), color, SURF.stone, n);
+  kit.quad(v(ax, hi, az), v(bx, hi, bz), v(bx + ox, hi, bz + oz), v(ax + ox, hi, az + oz), color, 0, up);
+  kit.quad(v(ax, lo, az), v(bx, lo, bz), v(bx + ox, lo, bz + oz), v(ax + ox, lo, az + oz), color, 0, down);
+}
+/** One front door, on the longest wall that opens onto clear ground. */
+function entrance(kit, b, world) {
+  const r = b.r, sign = area(r) > 0 ? 1 : -1;
+  const edges = r.map(([ax, az], i) => { const [bx, bz] = r[(i + 1) % r.length]; return { ax, az, bx, bz, L: Math.hypot(bx - ax, bz - az) }; })
+    .filter((e) => e.L > 5).sort((p, q) => q.L - p.L);
+  for (const e of edges) {
+    const ux = (e.bx - e.ax) / e.L, uz = (e.bz - e.az) / e.L, nx = uz * sign, nz = -ux * sign;
+    const x = (e.ax + e.bx) / 2, z = (e.az + e.bz) / 2;
+    if (world.buildings.some((o) => o !== b && insideRing(x + nx * 2.5, z + nz * 2.5, o.r))) continue;
+    const g = world.ground(x + nx, z + nz), rot = Math.atan2(-uz, ux), at = (u, o) => [x + ux * u + nx * o, z + uz * u + nz * o];
+    const box = (u, o, y, w, h, d, c) => { const [px, pz] = at(u, o); kit.box(px, y, pz, w, h, d, c, { rot }); };
+    box(0, 0.06, g - 0.2, 2.2, 3.0, 0.12, 0x3b302c);                                   // doorway
+    box(0, 0.13, g, 0.08, 2.8, 0.04, P.timber);
+    for (const s of [-1, 1]) box(s * 1.3, 0.18, g - 0.2, 0.34, 3.3, 0.36, P.sandstoneLight);   // jambs
+    box(0, 0.28, g + 3.1, 3.3, 0.38, 0.56, P.sandstoneLight);                            // hood
+    box(0, 0.6, g - 0.3, 3.4, 0.36, 1.1, P.bluestone);                                   // landing step
+    return;
+  }
 }
 function addBuilding(kit, b, world) {
   const st = styleOf(b), y0 = b.y0 - 0.6, H = b.h, top = b.y + H, r = b.r;
@@ -48,12 +75,18 @@ function addBuilding(kit, b, world) {
       const v = (x, y, z) => new THREE.Vector3(x, y, z), vb = y0 - b.y, vt = wallTop - b.y;
       kit.quad(v(ax, y0, az), v(bx, y0, bz), v(bx, wallTop, bz), v(ax, wallTop, az), st.wall, 10, n,
         [[0, vb, L, vt], [L, vb, L, vt], [L, vt, L, vt], [0, vt, L, vt]], [st.fh, st.bay]);
+      if (st.detail && L > 2.5) {   // stone base, floor ledges and cornice
+        band(kit, v, n, ax, az, bx, bz, y0, b.y + 0.9, 0.12, P.bluestone);
+        for (let y = b.y + st.fh * 2; y < wallTop - 2.5; y += st.fh * 2) band(kit, v, n, ax, az, bx, bz, y - 0.11, y + 0.11, 0.1, P.sandstoneLight);
+        band(kit, v, n, ax, az, bx, bz, wallTop - 0.4, wallTop - 0.05, 0.28, P.sandstoneLight);
+      }
       if (!pitched && H > 6) {   // parapet
         const up = 0.55;
         kit.quad(v(ax, wallTop, az), v(bx, wallTop, bz), v(bx, wallTop + up, bz), v(ax, wallTop + up, az), st.wall, 0, n);
       }
     }
   }
+  if (st.detail && b.h > 4) entrance(kit, b, world);
   if (pitched) {
     kit.roof(box.cx, wallTop, box.cz, box.length, box.width, rise, st.roof,
       { rot: box.rot, hip: hash(b.id) % 3 ? box.width / 2 : 0, gableColor: st.wall, gableSurf: SURF.plain });
@@ -81,6 +114,19 @@ export function buildBuildings(scene, world, skip) {
 }
 
 // ---------- ground ----------
+/** Eight running lanes just inside a track's outer edge (ring has positive area). */
+function laneLines(g, r) {
+  const n = r.length, inward = (i, j) => { const dx = r[j][0] - r[i][0], dz = r[j][1] - r[i][1], L = Math.hypot(dx, dz) || 1; return [-dz / L, dx / L]; };
+  const offs = r.map((p, i) => {   // mitred inward offset per vertex
+    const [ax, az] = inward((i + n - 1) % n, i), [bx, bz] = inward(i, (i + 1) % n), k = 1 / Math.max(0.4, 1 + ax * bx + az * bz);
+    return [(ax + bx) * k, (az + bz) * k];
+  });
+  const ringAt = (d) => { g.beginPath(); r.forEach(([x, z], i) => (i ? g.lineTo : g.moveTo).call(g, x + offs[i][0] * d, z + offs[i][1] * d)); g.closePath(); };
+  g.lineJoin = 'round';
+  ringAt(5.3); g.strokeStyle = '#a4573b'; g.lineWidth = 10.2; g.stroke();
+  g.strokeStyle = '#e4d8c4'; g.lineWidth = 0.28;
+  for (let lane = 0; lane <= 8; lane++) { ringAt(0.4 + lane * 1.22); g.stroke(); }
+}
 function paintGround(world, scale) {
   const [x0, z0, x1, z1] = world.bounds, W = Math.round((x1 - x0) * scale), H = Math.round((z1 - z0) * scale);
   const make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -95,6 +141,7 @@ function paintGround(world, scale) {
   const COL = { grass: [hex(P.lawn), '#0f0'], garden: [hex(P.garden), '#0f0'], wood: ['#76653a', '#0a0'], pitch: ['#848a42', '#0f0'],
     track: ['#a4573b', '#000'], water: [hex(P.water), '#000'], paving: [hex(P.paving), '#f00'], parking: ['#7c7270', '#000'] };
   for (const a of world.areas) { const [col, mask] = COL[a.k]; g.fillStyle = col; poly(g, a.r); mg.fillStyle = mask; poly(mg, a.r); }
+  for (const a of world.areas) if (a.k === 'track' && a.r.length > 12) laneLines(g, a.r);
   const road = (ctx, p, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); p.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z))); ctx.stroke(); };
   const major = /primary|secondary|tertiary|residential|unclassified/;
   for (const r of world.roads) if (major.test(r.k)) { road(g, r.p, r.w + 5, '#b7a489'); road(mg, r.p, r.w + 5, '#f00'); }
@@ -150,7 +197,19 @@ export function buildGround(scene, world, renderer, phone) {
     }
     for (let j = 0; j < m.nz - 1; j++) for (let i = 0; i < m.nx - 1; i++) {
       const a = j * m.nx + i, b = a + 1, c = a + m.nx, d = c + 1;
-      if (keep(m.x0 + i * m.step, m.z0 + j * m.step, m.step)) idx.push(a, c, b, b, c, d);
+      const cx = m.x0 + i * m.step, cz = m.z0 + j * m.step;
+      if (!keep(cx, cz, m.step)) continue;
+      const cut = uvOf && (world.patches || []).some(({ box }) => cx - 4 < box[2] && cx + m.step + 4 > box[0] && cz - 4 < box[3] && cz + m.step + 4 > box[1]);
+      if (!cut) { idx.push(a, c, b, b, c, d); continue; }
+      const N = 10, first = pos.length / 3;
+      for (let v = 0; v <= N; v++) for (let u = 0; u <= N; u++) {
+        const x = Math.min(cx + (u / N) * m.step, x1), z = Math.min(cz + (v / N) * m.step, z1);
+        pos.push(x, world.ground(x, z), z); uv.push(...uvOf(x, z));
+      }
+      for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) {
+        const p = first + v * (N + 1) + u;
+        idx.push(p, p + N + 1, p + 1, p + 1, p + N + 1, p + N + 2);
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -178,12 +237,24 @@ export function buildGround(scene, world, renderer, phone) {
 export async function loadLandmarks(scene, world, only = null) {
   const { LANDMARKS } = await import('./landmarks/index.js');
   const out = { replaced: new Set(), colliders: [], clear: [], report: [] };
-  for (const slug of LANDMARKS) {
+  const mods = [], patches = [];
+  const byId = (id) => { const x = world.byId.get(id); if (!x) throw new Error('no building ' + id); return x; };
+  for (const slug of LANDMARKS) {   // load first: ground patches must be in place before anything is built on them
     if (only && !only.includes(slug)) continue;
     try {
       const lm = (await import(`./landmarks/${slug}.js`)).default;
+      patches.push(...(lm.terrain?.({ world, ground: world.ground, b: byId }) || []));
+      mods.push([slug, lm]);
+    } catch (e) {
+      console.error(`landmark ${slug} failed:`, e);
+      out.report.push({ slug, ok: false, error: String(e) });
+    }
+  }
+  applyPatches(world, patches);
+  for (const [slug, lm] of mods) {
+    try {
       const kit = new Kit();
-      const res = lm.build({ kit, world, ground: world.ground, b: (id) => { const x = world.byId.get(id); if (!x) throw new Error('no building ' + id); return x; } }) || {};
+      const res = lm.build({ kit, world, ground: world.ground, b: byId }) || {};
       const tris = kit.triangles;
       if (tris) { const mesh = casts(new THREE.Mesh(kit.build(), worldMaterial)); mesh.name = 'lm:' + slug; scene.add(mesh); }
       for (const id of lm.replaces || []) out.replaced.add(id);

@@ -33,3 +33,7 @@ Also: newer buildings are modelled as they are today (Wilson Hall is the post-19
 - Name: "Elm & Sandstone" (working title). One serif font, cream text, brown panels.
 - Signature mechanic: none given.
 - Devices: desktop and phone. Host: GitHub Pages (suggested, not yet deployed).
+
+## Added after first review
+Building 189 and the amphitheatre, Student Pavilion, Arts & Cultural Building, Peter Hall, Chemistry (both wings),
+University Oval, Beaurepaire Centre, Nona Lee Sports Centre. Mapped stairways are modelled campus-wide.

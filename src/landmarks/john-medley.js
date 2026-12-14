@@ -191,19 +191,42 @@ export default {
       const [a, ya] = belly[i], [c, yc] = belly[i + 1];
       quad([[a, l0, ya], [c, l0, yc], [c, l1, yc], [a, l1, ya]], SOFFIT, N(0, -1, 0));
     }
-    // the blue welcome sign on the Grattan Street (south) side
-    const vs = l1 + 0.07;
-    quad([[B0 + 2.2, vs, 7.55], [B1 - 2.2, vs, 7.55], [B1 - 2.2, vs, 9.55], [B0 + 2.2, vs, 9.55]], NAVY, N(0, 0, 1));
+    // the blue welcome sign on the Grattan Street (south) side: a framed band spanning the bridge, two centred lines
+    const vs = l1 + 0.07, mu = (B0 + B1) / 2, FACE = N(0, 0, 1);
+    const panel = (a, c, lo, hi, off, col) => quad([[a, vs + off, lo], [c, vs + off, lo], [c, vs + off, hi], [a, vs + off, hi]], col, FACE);
+    panel(B0 + 0.7, B1 - 0.7, 7.25, 9.75, 0, FRAME);
+    panel(B0 + 0.8, B1 - 0.8, 7.35, 9.65, 0.015, NAVY);
+    const IVORY = 0xf1e9d6, GOLD = 0xc9a24a;
+    // strokes on a grid 6 units tall; first number is the glyph width
     const GLYPH = {
-      W: [[0, 4, .5, 0], [.5, 0, 1, 2.8], [1, 2.8, 1.5, 0], [1.5, 0, 2, 4]], E: [[0, 0, 0, 4], [0, 4, 1.6, 4], [0, 2, 1.3, 2], [0, 0, 1.6, 0]],
-      L: [[0, 4, 0, 0], [0, 0, 1.6, 0]], C: [[1.8, 4, 0, 4], [0, 4, 0, 0], [0, 0, 1.8, 0]],
-      O: [[0, 0, 0, 4], [0, 4, 1.8, 4], [1.8, 4, 1.8, 0], [1.8, 0, 0, 0]], M: [[0, 0, 0, 4], [0, 4, 1, 1.6], [1, 1.6, 2, 4], [2, 4, 2, 0]],
+      A: [4, [0, 0, 2, 6], [2, 6, 4, 0], [.8, 2, 3.2, 2]], B: [3.4, [0, 0, 0, 6], [0, 6, 3, 6], [3, 6, 3, 3.2], [0, 3.1, 3.4, 3.1], [3.4, 3.1, 3.4, 0], [3.4, 0, 0, 0]],
+      C: [3.6, [3.6, 6, 0, 6], [0, 6, 0, 0], [0, 0, 3.6, 0]], E: [3.2, [0, 0, 0, 6], [0, 6, 3.2, 6], [0, 3.1, 2.6, 3.1], [0, 0, 3.2, 0]],
+      F: [3.2, [0, 0, 0, 6], [0, 6, 3.2, 6], [0, 3.1, 2.6, 3.1]], H: [3.6, [0, 0, 0, 6], [3.6, 0, 3.6, 6], [0, 3.1, 3.6, 3.1]],
+      I: [0, [0, 0, 0, 6]], L: [3, [0, 6, 0, 0], [0, 0, 3, 0]], M: [4.6, [0, 0, 0, 6], [0, 6, 2.3, 2.4], [2.3, 2.4, 4.6, 6], [4.6, 6, 4.6, 0]],
+      N: [3.8, [0, 0, 0, 6], [0, 6, 3.8, 0], [3.8, 0, 3.8, 6]], O: [3.8, [0, 0, 0, 6], [0, 6, 3.8, 6], [3.8, 6, 3.8, 0], [3.8, 0, 0, 0]],
+      R: [3.4, [0, 0, 0, 6], [0, 6, 3.4, 6], [3.4, 6, 3.4, 3.1], [3.4, 3.1, 0, 3.1], [1.4, 3.1, 3.4, 0]],
+      S: [3.4, [3.4, 6, 0, 6], [0, 6, 0, 3.1], [0, 3.1, 3.4, 3.1], [3.4, 3.1, 3.4, 0], [3.4, 0, 0, 0]],
+      T: [3.6, [0, 6, 3.6, 6], [1.8, 6, 1.8, 0]], U: [3.6, [0, 6, 0, 0], [0, 0, 3.6, 0], [3.6, 0, 3.6, 6]],
+      V: [4, [0, 6, 2, 0], [2, 0, 4, 6]], W: [6, [0, 6, 1.4, 0], [1.4, 0, 3, 4.6], [3, 4.6, 4.6, 0], [4.6, 0, 6, 6]],
+      Y: [3.8, [0, 6, 1.9, 3], [1.9, 3, 3.8, 6], [1.9, 3, 1.9, 0]], ' ': [2.2],
     };
     // read from the south: letters advance eastward
-    [...'WELCOME'].forEach((ch, i) => {
-      for (const [a, b0, c, d] of GLYPH[ch]) kit.beam(V3((B0 + B1) / 2 - 4.5 + i * 1.3 + a * 0.45, vs + 0.04, 8.05 + b0 * 0.25).toArray(),
-        V3((B0 + B1) / 2 - 4.5 + i * 1.3 + c * 0.45, vs + 0.04, 8.05 + d * 0.25).toArray(), 0.1, FRAME);
-    });
+    const line = (text, base, height, weight, gap, col) => {
+      const s = height / 6, half = weight / 2, wide = [...text].reduce((a, ch) => a + GLYPH[ch][0] * s + gap, -gap);
+      let u = mu - wide / 2;
+      for (const ch of text) {
+        const [w, ...strokes] = GLYPH[ch];
+        for (const [a, b, c, d] of strokes) {
+          const x0 = u + a * s, y0 = base + b * s, x1 = u + c * s, y1 = base + d * s, len = Math.hypot(x1 - x0, y1 - y0);
+          const tx = (x1 - x0) / len * half, ty = (y1 - y0) / len * half;
+          quad([[x0 - tx - ty, vs + 0.035, y0 - ty + tx], [x1 + tx - ty, vs + 0.035, y1 + ty + tx], [x1 + tx + ty, vs + 0.035, y1 + ty - tx], [x0 - tx + ty, vs + 0.035, y0 - ty - tx]], col, FACE);
+        }
+        u += w * s + gap;
+      }
+    };
+    line('WELCOME', 8.42, 0.96, 0.17, 0.42, IVORY);
+    panel(mu - 4.2, mu + 4.2, 8.17, 8.22, 0.035, GOLD);
+    line('THE UNIVERSITY OF MELBOURNE', 7.62, 0.36, 0.065, 0.14, IVORY);
 
     // paving through the gateway, in pieces that follow the ground
     for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) {
