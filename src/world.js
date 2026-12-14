@@ -114,6 +114,19 @@ export function buildBuildings(scene, world, skip) {
 }
 
 // ---------- ground ----------
+/** Eight running lanes just inside a track's outer edge (ring has positive area). */
+function laneLines(g, r) {
+  const n = r.length, inward = (i, j) => { const dx = r[j][0] - r[i][0], dz = r[j][1] - r[i][1], L = Math.hypot(dx, dz) || 1; return [-dz / L, dx / L]; };
+  const offs = r.map((p, i) => {   // mitred inward offset per vertex
+    const [ax, az] = inward((i + n - 1) % n, i), [bx, bz] = inward(i, (i + 1) % n), k = 1 / Math.max(0.4, 1 + ax * bx + az * bz);
+    return [(ax + bx) * k, (az + bz) * k];
+  });
+  const ringAt = (d) => { g.beginPath(); r.forEach(([x, z], i) => (i ? g.lineTo : g.moveTo).call(g, x + offs[i][0] * d, z + offs[i][1] * d)); g.closePath(); };
+  g.lineJoin = 'round';
+  ringAt(5.3); g.strokeStyle = '#a4573b'; g.lineWidth = 10.2; g.stroke();
+  g.strokeStyle = '#e4d8c4'; g.lineWidth = 0.28;
+  for (let lane = 0; lane <= 8; lane++) { ringAt(0.4 + lane * 1.22); g.stroke(); }
+}
 function paintGround(world, scale) {
   const [x0, z0, x1, z1] = world.bounds, W = Math.round((x1 - x0) * scale), H = Math.round((z1 - z0) * scale);
   const make = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -128,6 +141,7 @@ function paintGround(world, scale) {
   const COL = { grass: [hex(P.lawn), '#0f0'], garden: [hex(P.garden), '#0f0'], wood: ['#76653a', '#0a0'], pitch: ['#848a42', '#0f0'],
     track: ['#a4573b', '#000'], water: [hex(P.water), '#000'], paving: [hex(P.paving), '#f00'], parking: ['#7c7270', '#000'] };
   for (const a of world.areas) { const [col, mask] = COL[a.k]; g.fillStyle = col; poly(g, a.r); mg.fillStyle = mask; poly(mg, a.r); }
+  for (const a of world.areas) if (a.k === 'track' && a.r.length > 12) laneLines(g, a.r);
   const road = (ctx, p, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); p.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z))); ctx.stroke(); };
   const major = /primary|secondary|tertiary|residential|unclassified/;
   for (const r of world.roads) if (major.test(r.k)) { road(g, r.p, r.w + 5, '#b7a489'); road(mg, r.p, r.w + 5, '#f00'); }
