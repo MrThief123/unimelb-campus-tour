@@ -8,8 +8,8 @@ import * as THREE from 'three';
 
 // ---------- levels (world y) ----------
 const L0 = -3.3;      // stage floor and the ground floor of 189
-const L1 = -0.5;      // Student Pavilion forecourt, top of the tiers, upper walk
-const LAWN = 0.1;     // upper lawn
+const L1 = -0.09;     // Student Pavilion forecourt, top of the tiers, upper walk
+const LAWN = 0.5;     // upper lawn
 const EAST = 0.6;     // strip along the Sidney Myer Asia Centre
 const C = [278, 26], R0 = 8.3, DR = 1.15, NT = 6, RISE = (L1 - L0) / NT;   // tier circle
 const A0 = -80, A1 = 16;                                                   // degrees from +x toward +z
@@ -45,7 +45,7 @@ const STAIRS = [
   [[309.83, 32.18], [308.12, 31.93], 2.6, EAST, L1],       // 5 steps
   [[314.69, 61.04], [314.47, 62.34], 2.6, -0.2, 0.4],      // 4 steps
 ];
-const NEIGHBOURS = ['w1040958757', 'w1112823873', 'w23766620', 'w23766613', 'w1154158296', 'w591457114'];
+const NEIGHBOURS = ['w23766620', 'w23766613', 'w1154158296', 'w591457114'];
 
 const clamp = (t) => Math.max(0, Math.min(1, t));
 const lerp = (a, b, t) => a + (b - a) * clamp(t);
@@ -238,7 +238,9 @@ export default {
     // ---------- plinths under neighbouring buildings where the ground was cut away ----------
     for (const id of NEIGHBOURS) {
       const nb = world.byId.get(id); if (!nb) continue;
-      const foot = nb.y0 - 0.55;
+      // the Asia Centre's ground floor is set back behind columns, so its plinth needs a top (above the EAST strip)
+      const smac = id === 'w591457114', foot = smac ? Math.max(nb.y0 - 0.55, EAST + 0.05) : nb.y0 - 0.55;
+      if (smac) kit.flat(nb.r, foot, 0xa59b8c, { surf: SURF.stone });
       for (let i = 0; i < nb.r.length; i++) {
         const a = nb.r[i], c = nb.r[(i + 1) % nb.r.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz);
         if (L < 0.05) continue;
