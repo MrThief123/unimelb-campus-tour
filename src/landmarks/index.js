@@ -31,4 +31,5 @@ export const LANDMARKS = [
   'university-square',
   'fbe',
   'the-spot',
+  'business-school',
 ];
