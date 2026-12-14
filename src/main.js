@@ -3,6 +3,7 @@ import { U, createShadows } from './shading.js';
 import { loadData, buildBuildings, buildGround, loadLandmarks, createCollision } from './world.js';
 import { createTrees, createLeaves } from './nature.js';
 import { buildStairs } from './stairs.js';
+import { buildFurniture } from './furniture.js';
 import { createSky, setTime } from './sky.js';
 import { createPlayer } from './player.js';
 import { createPlaces, createMap, createLookEditor, createControls, store } from './ui.js';
@@ -28,6 +29,7 @@ async function boot() {
   const landmarks = await loadLandmarks(scene, world, only);
   buildBuildings(scene, world, landmarks.replaced);
   buildStairs(scene, world);
+  buildFurniture(scene, world);
   status(60, 'Laying the cobbles…'); await nextFrame();
   buildGround(scene, world, renderer, phone);
   status(80, 'Turning the leaves…'); await nextFrame();
