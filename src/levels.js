@@ -107,7 +107,7 @@ export function planStairs(world, replaced = new Set()) {
     const probe = [f.p[0], f.p[f.p.length - 1], pointAt(f.p, lengths(f.p).reduce((a, c) => a + c, 0) / 2)];
     if (probe.some(([x, z]) => earlier.some((p) => insideRing(x, z, p.ring)))) { flights.push({ ...f, mode: 'classic' }); continue; }
     if (f.mode === 'well') f.p = f.p.slice(0, 2);       // one straight run down; the mapped kink at the foot is the door
-    if (f.mode === 'open') { f.rise = f.n * 0.17; flights.push(f); continue; }
+    if (f.mode === 'open') { f.rise = f.n * 0.17; if (f.up < 0) f.p = [...f.p].reverse(); flights.push(f); continue; }     // drawn from the foot
 
     // trim the ends that are mapped inside a building, back to just outside its wall
     const total = lengths(f.p).reduce((a, c) => a + c, 0);
