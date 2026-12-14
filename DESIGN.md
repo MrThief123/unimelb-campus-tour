@@ -40,3 +40,7 @@ University Oval, Beaurepaire Centre, Nona Lee Sports Centre. Mapped stairways ar
 
 Third pass: Building 168 and the ERC, David Caro, Electrical Engineering, Old Metallurgy, Alan Gilbert, Law,
 the System Garden, stair levels and styles, grounds detail between buildings, track lanes, the welcome sign.
+
+Fourth pass, from side-by-side Street View photos: South Lawn raised on its car park deck with its flights, the
+Professors Walk garden, the Old Arts west entrance, the Old Quadrangle south arches and the Tin Alley lawn. Also
+the 1888 Building, 757 Swanston Street, Building 125 and the Engineering Workshops.
