@@ -273,7 +273,7 @@ export default {
       kit.add(g, [0x4c6140, 0x566b44, 0x425737][(rnd() * 3) | 0], SURF.plain, new THREE.Matrix4().compose(new THREE.Vector3(x, y + r * 0.2, z), new THREE.Quaternion().setFromAxisAngle(UP, rnd() * 6), new THREE.Vector3(r * 1.2, r * 0.52, r)));
       g.dispose();
     };
-    for (let i = 0; i < 16; i++) juniper(24 + rnd() * 7, -52 + rnd() * 9, 0.9 + rnd() * 0.6);
+    for (let i = 0; i < 12; i++) juniper(24 + rnd() * 7, -52 + rnd() * 9, 0.9 + rnd() * 0.6);
     for (let i = 0; i < 8; i++) juniper(5 + rnd() * 8, -55 - rnd() * 2, 0.8 + rnd() * 0.4);
     clear.push([[-8, -55], [30, -55], [30, -38], [-8, -38]]);
     for (const t of [[31.5, -47], [-12, -47]]) world.trees.push([...t]);
