@@ -30,4 +30,5 @@ export const LANDMARKS = [
   'welcome-garden',
   'university-square',
   'fbe',
+  'the-spot',
 ];
