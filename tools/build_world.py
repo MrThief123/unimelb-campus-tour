@@ -174,6 +174,13 @@ STAIR_FIX = {
     1154705755: {'mode': 'well'},   # 19 steps down into the car park
     1196295524: {'mode': 'open'},   # metal stair on the side of 757 Swanston Street
     293944930: {'n': 4}, 368385913: {'n': 3},    # no step_count mapped
+    # checked against Google Street View
+    1112643433: {'tread': 'brick', 'side': 'brick', 'rail': False},                 # Wilson Ave: all brick, no handrails
+    1149336781: {'tread': 'brick', 'side': 'brick', 'rail': False, 'w': 6},          # Redmond Barry: broad red brick entrance flights
+    1149336782: {'tread': 'brick', 'side': 'brick', 'rail': False, 'w': 6},
+    32653445: {'tread': 'bluestone', 'side': 'brick', 'w': 1.6},                     # behind Wilson Hall: a narrow dark stair
+    1112643435: {'mode': 'open', 'solid': True, 'w': 2.4},                           # Wilson Ave: concrete stair to the first floor
+    439088663: {'mode': 'open', 'solid': True, 'w': 1.8},                            # tall stair to a door in the red brick wing
 }
 def clearance(p):
     """Widest flight (m) that fits between the building walls beside the line p."""
@@ -218,15 +225,17 @@ for q in raw:
     side = 'sandstone' if heritage else 'brick' if brick else 'concrete' if tread in ('concrete', 'asphalt', 'timber') else 'bluestone'
     if heritage and tread == 'paver' or brick and tread == 'paver': tread = 'bluestone'
     if tread == 'paver' and (near_ids(p, ('w22871271',), 25) or near_ids(p, ('w301866004', 'w23716941'), 20)): tread, side = 'precast', 'concrete'
-    width = num(t.get('width', ''))
+    tread, side = fix.get('tread', tread), fix.get('side', side)
+    width = fix.get('w') or num(t.get('width', ''))
     if not width:
         width = {'bluestone': 3.0, 'paver': 3.0, 'precast': 2.8, 'concrete': 2.2, 'asphalt': 2.2, 'brick': 2.0, 'timber': 1.8, 'metal': 1.2}[tread]
         width = max(1.2, min(width, clearance(p)))
     n = fix.get('n', q['n'])
     rail = {'yes': True, 'no': False}.get(t.get('handrail'))
+    rail = fix.get('rail', rail)
     steps.append({'id': q['id'], 'p': [[round(x, 2), round(z, 2)] for x, z in p], 'w': round(width, 2), 'n': n,
                   'up': q['up'], 'rail': rail if rail is not None else n >= 5, 'surface': surface, 'tread': tread, 'side': side,
-                  **({'mode': fix['mode']} if 'mode' in fix else {})})
+                  **{k: fix[k] for k in ('mode', 'solid') if k in fix}})
 def cover(t):
     if t.get('natural') == 'water' or t.get('amenity') == 'fountain' or t.get('leisure') == 'swimming_pool': return 'water'
     if t.get('leisure') == 'pitch': return 'pitch'
