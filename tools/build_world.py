@@ -160,6 +160,16 @@ for i, w in ways.items():
     p = dp(pts(w), 0.4)
     if len(p) < 2 or not in_core(p): continue
     roads.append({'p': [[round(x, 2), round(z, 2)] for x, z in p], 'w': num(t.get('width', '')) or ROAD_W[k], 'k': k, 's': t.get('surface', '')})
+# stairways, kept separately so they can be modelled as treads
+steps = []
+for i, w in ways.items():
+    t = w.get('tags', {})
+    if t.get('highway') != 'steps' or t.get('tunnel') == 'yes' or t.get('indoor') == 'yes' or t.get('conveying'): continue
+    if (num(t.get('layer', '0')) or 0) < 0 or (num(t.get('level', '0')) or 0) < 0: continue
+    p = dp(pts(w), 0.3)
+    if len(p) < 2 or not in_core(p): continue
+    steps.append({'p': [[round(x, 2), round(z, 2)] for x, z in p], 'w': num(t.get('width', '')) or ROAD_W['steps'],
+                  'n': int(num(t.get('step_count', '')) or 0), 'rail': t.get('handrail') == 'yes'})
 def cover(t):
     if t.get('natural') == 'water' or t.get('amenity') == 'fountain' or t.get('leisure') == 'swimming_pool': return 'water'
     if t.get('leisure') == 'pitch': return 'pitch'
@@ -220,6 +230,6 @@ for a in areas:
 trees = [[round(x, 1), round(z, 1)] for x, z in trees if cx0 <= x <= cx1 and cz0 <= z <= cz1]
 
 world = {'origin': [LAT0, LON0], 'bounds': [round(v, 1) for v in (cx0, cz0, cx1, cz1)], 'core': core_meta, 'outer': outer_meta,
-         'buildings': buildings, 'roads': roads, 'areas': areas, 'trees': trees}
+         'buildings': buildings, 'roads': roads, 'steps': steps, 'areas': areas, 'trees': trees}
 json.dump(world, open('data/world.json', 'w'), separators=(',', ':'))
-print(f'{len(buildings)} buildings, {len(roads)} roads, {len(areas)} areas, {len(trees)} trees; height range {core.min():.1f}..{core.max():.1f} m')
+print(f'{len(buildings)} buildings, {len(roads)} roads, {len(steps)} stairways, {len(areas)} areas, {len(trees)} trees; height range {core.min():.1f}..{core.max():.1f} m')
