@@ -102,7 +102,7 @@ export default {
     { const q = north.pt(3.9, 8.55, 0.34); kit.box(q.x, q.y - 0.25, q.z, 0.5, 0.5, 0.16, 0x6a7d80, { rot: north.r }); }
 
     // ---- East: brick strip with the name, then the great glass wall ----
-    const g0 = 14.3, g1 = 50.3, gb = 0.9, gt = 15.4;                  // 36 m x 14.5 m
+    const g0 = 14.3, g1 = 50.3, gb = 0.08, gt = 15.4;                 // 36 m long, from the terrace floor
     east.wall([[g0, g1, gb, gt]], { depth: 0.28, glass: P.glass, trim: STEEL });
     const panes = 27, pw = (g1 - g0) / panes;
     for (let i = 0; i <= panes; i++) {
@@ -110,6 +110,10 @@ export default {
       east.box(g0 + i * pw, gb, bay ? -0.13 : -0.2, bay ? 0.17 : 0.07, gt - gb, bay ? 0.24 : 0.1, STEEL);
     }
     for (const v of [2.5, 3.3, 5.7, 8.1, 10.5, 12.9, 14.5]) east.box((g0 + g1) / 2, v, -0.2, g1 - g0, 0.08, 0.09, STEEL);
+    for (let i = 2; i < panes; i += 5) {                              // glazed door pairs opening onto the terrace
+      for (const d of [0, 0.5, 1]) east.box(g0 + (i + d) * pw, gb, -0.16, 0.1, 2.45, 0.12, STEEL);
+      for (const d of [0.4, 0.6]) east.box(g0 + (i + d) * pw, 1.0, -0.14, 0.04, 0.45, 0.08, DARK);
+    }
     east.box((g0 + g1) / 2, gb - 0.16, 0.05, g1 - g0 + 0.3, 0.18, 0.2, FRAME);
     east.box((g0 + g1) / 2, gt, 0.02, g1 - g0 + 0.3, 0.14, 0.12, FRAME);
     for (const u of [0.3, S - 0.3]) east.box(u, base - y, 0.02, 0.6, top - base, 0.16, FRAME);
