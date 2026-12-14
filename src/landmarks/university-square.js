@@ -13,7 +13,7 @@ const EDGE = [[-38, 347], [-16, 352], [-1, 356], [9, 359], [15, 356.5], [23, 342
 
 export default {
   id: 'university-square', name: 'University Square',
-  replaces: ['w189187021', 'w189187022'],
+  replaces: ['w189187021', 'w189187022', 'w1459957633'],  // the last is mapped as a building but there is none
   build({ kit, world, ground, b }) {
     const colliders = [], clear = [];
     let seed = 77; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
