@@ -1,7 +1,7 @@
 // South Lawn stands on the roof of the 1972 car park, a level deck above Professors Walk and the walk from Grattan
 // Street. This file makes that change of level and the flights that climb it, from the user's Street View photos:
 //   - the broad bluestone flight down to the John Medley bridge (looking south from the top, north from the foot);
-//   - the flight and curved steps up from Professors Walk, with the rock garden, bins and benches in front;
+//   - the two-tier flight and side steps up from Professors Walk, with the rock garden, bins and benches in front;
 //   - the stone stoop of the Old Arts west door;
 //   - the zig-zag timber benches round the lawn south of Old Arts.
 // Heights are read off the photos by counting steps; plan positions come from the mapped flights.
@@ -22,13 +22,18 @@ const strip = (a, b, hw) => { const d = unit(a, b); return [move(a, d, 0, hw), m
 // ---------- the flights ----------
 // head = middle of the top nosing, d = downhill direction, w = width, n = risers
 const SOUTH = { head: [45.45, 37.4], d: unit([45.48, 37.25], [44.17, 47.05]), w: 8.6, n: 16, tread: 0.34 };
-const WEST = { head: [-19.2, -40.6], d: unit([-19, -40.22], [-29, -41.53]), w: 7.2, n: 14, tread: 0.34 };
-const CURVE = { c: [-16.6, -47.6], r0: 3.6, r1: 6.9, a0: 180 * Math.PI / 180, a1: 252 * Math.PI / 180, n: 11 };
+// Street View (University Hall, Aug 2018): the flight from Professors Walk is two tiers of dark bluestone, six risers and
+// then eight, with no rails; boulders stand either side.
+const WEST = { head: [-19.2, -40.6], d: unit([-19, -40.22], [-29, -41.53]), w: 7.2, n: 8, tread: 0.34 };
+const LANDING = 1.4, LOW_N = 6;
+const WEST_LOW = { head: [-19.2 + WEST.d[0] * (8 * 0.34 + LANDING), -40.6 + WEST.d[1] * (8 * 0.34 + LANDING)], d: WEST.d, w: 7.2, n: LOW_N, tread: 0.34 };
+// Left of it, wide straight steps climb north-north-east to a paved terrace, and a short flight goes on up to the lawn.
+const SIDE_D = unit([0, 0], [-0.38, 0.92]);
+const SIDE = { head: [-26.2 - SIDE_D[0] * 6 * 0.34, -46.6 - SIDE_D[1] * 6 * 0.34], d: SIDE_D, w: 6.6, n: 6, tread: 0.34 };
+const UPPER = { head: [-19.6, -49.2], d: [-1, 0], w: 3.4, n: 4, tread: 0.34 };
 const STOOP = { head: [-29.55, -126.45], d: unit([-29.04, -125.89], [-35.13, -126.75]), w: 2.0, n: 9, tread: 0.3, rise: 1.55 };
 const run = (f) => f.n * f.tread;
 const foot = (f) => move(f.head, f.d, run(f));
-const arc = (r, a) => [CURVE.c[0] + Math.cos(a) * r, CURVE.c[1] + Math.sin(a) * r];
-const ARC = (r, k = 7) => Array.from({ length: k + 1 }, (_, i) => arc(r, CURVE.a0 + (CURVE.a1 - CURVE.a0) * i / k));
 
 // ---------- the deck ----------
 // Retaining edges, walked so that the drop is on the left of travel; they stop at each flight.
@@ -41,11 +46,11 @@ const EDGES = [
   // south face: from the north-east of the south stair's head round to the west and up to the Professors Walk flight
   [[70, 38.2], [55, 37.8], east(SOUTH_E, SOUTH_W)],
   [west(SOUTH_E, SOUTH_W), [36, 37.2], [-4, 31.6], [-29.6, 28.6], [-29.6, 27.2], [-27.4, 27.2], [-27.4, 22.2], [-29, 22.2], [-26.6, 19], [-24, -8], [-27, -27], [-19.6, -36], lo(WEST_N, WEST_S)],
-  [hi(WEST_N, WEST_S), arc(CURVE.r0, CURVE.a0)],
+  [hi(WEST_N, WEST_S), [-19.6, -47.4]],
+  [[-19.6, -51], [-19.6, -56]],
 ];
 const DECK_RING = [
-  ...EDGES[0], SOUTH.head, ...EDGES[1], WEST.head, ...EDGES[2].slice(0, 1), ...ARC(CURVE.r0),
-  [-16, -56], [60, -56], [74, -50], [74, 36],
+  ...EDGES[0], SOUTH.head, ...EDGES[1], WEST.head, ...EDGES[2], UPPER.head, ...EDGES[3], [60, -56], [74, -50], [74, 36],
 ];
 // full height to the south and west; eases back to the natural ground northwards and eastwards
 const deckY = (ground) => (x, z) => {
@@ -61,11 +66,14 @@ function levels(ground) {
     y: (x, z) => y1 + (y0 - y1) * clamp(((x - f.head[0]) * f.d[0] + (z - f.head[1]) * f.d[1]) / run(f)),
   });
   const south = { y1: top(SOUTH), y0: ground(...move(SOUTH.head, SOUTH.d, run(SOUTH) + 0.6)) };
-  const west_ = { y1: top(WEST), y0: ground(...move(WEST.head, WEST.d, run(WEST) + 0.6)) };
-  const curve = { y1: deck(...arc(CURVE.r0 - 0.3, (CURVE.a0 + CURVE.a1) / 2)), y0: ground(...arc(CURVE.r1 + 0.4, (CURVE.a0 + CURVE.a1) / 2)) };
+  const wy1 = top(WEST), wy0 = ground(...move(WEST_LOW.head, WEST_LOW.d, run(WEST_LOW) + 0.6)), wym = wy1 - (wy1 - wy0) * WEST.n / (WEST.n + LOW_N);
+  const west_ = { y1: wy1, ym: wym, y0: wy0 };
+  const uy1 = deck(...move(UPPER.head, UPPER.d, -0.3)), sy0 = ground(...move(SIDE.head, SIDE.d, run(SIDE) + 0.5));
+  const side = { y0: sy0, y1: Math.min(sy0 + 0.96, uy1 - 0.65), top: uy1 };
   const sg = ground(...foot(STOOP)), stoop = { y1: sg + STOOP.rise, y0: sg };
-  const curveY = (x, z) => curve.y0 + (curve.y1 - curve.y0) * clamp((CURVE.r1 - Math.hypot(x - CURVE.c[0], z - CURVE.c[1])) / (CURVE.r1 - CURVE.r0));
-  return { deck, ramp, south, west: west_, curve, curveY, stoop };
+  // the terrace between the angled steps and the short upper flight
+  const terrace = [move(SIDE.head, SIDE.d, 0, -SIDE.w / 2), [-19.6, -45.6], [-19.6, -56], [-30.5, -56], move(SIDE.head, SIDE.d, 0, SIDE.w / 2)];
+  return { deck, ramp, south, west: west_, side, terrace, stoop };
 }
 
 let L;   // the levels, fixed from the unpatched ground before anything is built
@@ -77,8 +85,10 @@ export default {
     L = levels(ground);
     const patches = [{ ring: DECK_RING, y: L.deck, fine: false }];
     for (const e of EDGES) for (let i = 1; i < e.length; i++) patches.push({ ring: strip(e[i - 1], e[i], 0.12), y: L.deck });
-    patches.push({ ring: [...ARC(CURVE.r0 - 0.3), ...ARC(CURVE.r1 + 0.3).reverse()], y: L.curveY });
-    patches.push(L.ramp(SOUTH, L.south.y1, L.south.y0), L.ramp(WEST, L.west.y1, L.west.y0), L.ramp(STOOP, L.stoop.y1, L.stoop.y0, 0.75));    // with the landing at the door
+    patches.push({ ring: L.terrace, y: L.side.y1 });
+    patches.push({ ring: [sideOf(WEST, WEST.w / 2), sideOf(WEST_LOW, WEST.w / 2), sideOf(WEST_LOW, -WEST.w / 2), sideOf(WEST, -WEST.w / 2)].map((q) => move(q, WEST.d, 0.01)), y: L.west.ym });
+    patches.push(L.ramp(SOUTH, L.south.y1, L.south.y0), L.ramp(WEST, L.west.y1, L.west.ym), L.ramp(WEST_LOW, L.west.ym, L.west.y0),
+      L.ramp(SIDE, L.side.y1, L.side.y0), L.ramp(UPPER, L.side.top, L.side.y1), L.ramp(STOOP, L.stoop.y1, L.stoop.y0, 0.75));    // with the landing at the door
     return patches;
   },
 
@@ -128,29 +138,13 @@ export default {
     }
 
     flight(SOUTH, L.south.y1, L.south.y0);
-    flight(WEST, L.west.y1, L.west.y0);
-    for (const side of [-1, 1]) { cheek(SOUTH, side, L.south.y1, L.south.y0, 0.32); cheek(WEST, side, L.west.y1, L.west.y0, 0.3); }
-
-    // ---------- curved steps left of the Professors Walk flight ----------
-    {
-      const { r0, r1, a0, a1, n } = CURVE, { y1, y0 } = L.curve, tread = (r1 - r0) / n, rise = (y1 - y0) / n, k = 9;
-      for (let i = 0; i < n; i++) {
-        const ra = r0 + tread * i, rb = ra + tread, top = y1 - rise * i + 0.02;
-        for (let j = 0; j < k; j++) {
-          const u = a0 + (a1 - a0) * j / k, v = a0 + (a1 - a0) * (j + 1) / k, m = (u + v) / 2, color = STONE[(i + j) % 3];
-          kit.quad(V(arc(ra, u), top), V(arc(rb, u), top), V(arc(rb, v), top), V(arc(ra, v), top), color, SURF.stone, UP);
-          const out = new THREE.Vector3(Math.cos(m), 0, Math.sin(m));
-          kit.quad(V(arc(rb, u), top - rise - 0.05), V(arc(rb, v), top - rise - 0.05), V(arc(rb, v), top), V(arc(rb, u), top), 0x44454c, SURF.stone, out);
-          kit.quad(V(arc(rb - 0.07, u), top + 0.004), V(arc(rb, u), top + 0.004), V(arc(rb, v), top + 0.004), V(arc(rb - 0.07, v), top + 0.004), NOSE, SURF.plain, UP);
-        }
-      }
-      for (const a of [a0, a1]) {
-        const p = arc(r0 - 0.1, a), q = arc(r1, a);
-        slope(p, q, 0.4, y0 - 0.5, y0 - 0.5, y1 + 0.22, y0 + 0.22, WALL, SURF.stone);
-        colliders.push({ r: strip(p, q, 0.2), top: y1 + 0.8 });
-      }
-      clear.push([...ARC(r0 - 0.5), ...ARC(r1 + 0.8).reverse()]);
-    }
+    flight(WEST, L.west.y1, L.west.ym, { rails: [] });
+    flight(WEST_LOW, L.west.ym, L.west.y0, { rails: [] });
+    flight(SIDE, L.side.y1, L.side.y0, { rails: [] });
+    flight(UPPER, L.side.top, L.side.y1, { rails: [] });
+    for (const side of [-1, 1]) cheek(SOUTH, side, L.south.y1, L.south.y0, 0.32);
+    // the landing between the two tiers
+    for (let k = 0; k < 6; k++) box(move(WEST.head, WEST.d, run(WEST) + LANDING / 2, -WEST.w / 2 + 1.2 * (k + 0.5)), L.west.y0 - 0.4, LANDING + 0.02, L.west.ym - L.west.y0 + 0.415, 1.18, STONE[k % 3], WEST.d, SURF.stone);
 
     // ---------- retaining walls round the deck, with a railing where the drop is real ----------
     for (const e of EDGES) {
@@ -234,14 +228,19 @@ export default {
       }
       clear.push(ring);
     };
-    const NORTH_BED = [[-42, -46.5], [-34, -46], [-27.5, -47.5], [-27.5, -55], [-36, -57], [-43, -55]];
+    const NORTH_BED = [[-43, -46.5], [-35, -46], [-31.5, -48.5], [-31.5, -55], [-37, -57], [-44, -55]];
     mulch(NORTH_BED);
-    for (const [x, z, r] of [[-37.5, -47.4, 0.75], [-35.4, -48.2, 0.6], [-33.2, -47.3, 0.45], [-29, -49.5, 0.35], [-38.8, -49.5, 0.4], [-27.9, -46.9, 0.55]]) rock(x, z, r);
+    for (const [x, z, r] of [[-37.5, -47.4, 0.75], [-35.4, -48.2, 0.6], [-33.2, -47.3, 0.45], [-33, -49.5, 0.35], [-38.8, -49.5, 0.4]]) rock(x, z, r);
+    // the rockery between the two sets of steps, and boulders down the far side of the main flight
+    for (let i = 0; i < 16; i++) rock(-23.6 + rnd() * 3.4, -46.4 + rnd() * 1.6 - (i % 5 === 0 ? 0.8 : 0), 0.3 + rnd() * 0.35);
+    for (let s = 0.3; s < 6.2; s += 0.8) { const p = move(WEST.head, WEST.d, s, -WEST.w / 2 - 0.45 - rnd() * 0.3); rock(p[0], p[1], 0.35 + rnd() * 0.3); }
+    colliders.push({ r: [[-23.6, -46.4], [-20, -46.2], [-20, -45], [-23.6, -44.9]], top: L.side.top + 0.6 });
     for (let i = 0; i < 46; i++) {
-      const x = -41.5 + rnd() * 13, z = -55 + rnd() * 8;
+      const x = -43 + rnd() * 11, z = -55 + rnd() * 8;
       if (insideRing(x, z, NORTH_BED)) tuft(x, z, 0.35 + rnd() * 0.35, [0x6f8a45, 0x82975a, 0x5c7438][i % 3]);
     }
     for (const t of [[-39, -53.5], [-32.5, -54], [-41, -49]]) world.trees.push([...t]);
+    world.trees.push([-21.8, -46.8]);                                                 // the tree in the rockery
 
     const bench = (p, d, len = 1.9, back = true) => {             // d = along the seat
       const y = ground(...p);
@@ -250,7 +249,7 @@ export default {
       for (const s of [-len / 2 + 0.2, len / 2 - 0.2]) { box(move(p, d, s), y - 0.05, 0.08, 0.5, 0.4, 0x34383a, d); if (back) box(move(p, d, s, 0.3), y + 0.4, 0.07, 0.45, 0.06, 0x34383a, d); }
       colliders.push({ r: strip(move(p, d, -len / 2), move(p, d, len / 2), 0.3), top: y + 0.7 });
     };
-    bench([-27.6, -45.8], unit([0, 0], [0.2, -1]));
+    bench([-32.8, -46.2], unit([0, 0], [1, -0.4]));
     bench([-33, -33.6], [1, 0]);
     // the station of four bins beside the path: recycling, two steel cabinets, landfill
     [[0x3f4a45, 0xd9b21f], [0xb9bbbd, 0xd9b21f], [0xb9bbbd, 0xb03a2e], [0x3f4a45, 0xb03a2e]].forEach(([body, lid], i) => {
@@ -269,7 +268,7 @@ export default {
       bench(move(a, d, len / 2), d, len - 0.35, false);
     }
     const juniper = (x, z, r) => {
-      const y = ground(x, z), g = new THREE.IcosahedronGeometry(1, 1);
+      const y = ground(x, z), g = new THREE.IcosahedronGeometry(1, 0);
       kit.add(g, [0x4c6140, 0x566b44, 0x425737][(rnd() * 3) | 0], SURF.plain, new THREE.Matrix4().compose(new THREE.Vector3(x, y + r * 0.2, z), new THREE.Quaternion().setFromAxisAngle(UP, rnd() * 6), new THREE.Vector3(r * 1.2, r * 0.52, r)));
       g.dispose();
     };
