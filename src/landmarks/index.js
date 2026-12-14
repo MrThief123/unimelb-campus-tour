@@ -4,4 +4,8 @@ export const LANDMARKS = [
   'old-quadrangle', 'old-arts', 'wilson-hall', 'baillieu-library', 'south-lawn', 'arts-west', 'glyn-davis', 'potter-museum',
   'union-house', 'redmond-barry', 'elisabeth-murdoch', 'john-medley', 'grainger-museum', 'gatekeepers-cottage',
   'sidney-myer-asia', 'old-engineering', 'old-geology', 'university-house',
+  'building-189', 'student-pavilion', 'chemistry', 'university-oval',
+  'arts-cultural',
+  'peter-hall',
+  'beaurepaire', 'nona-lee',
 ];
