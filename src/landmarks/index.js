@@ -24,4 +24,5 @@ export const LANDMARKS = [
   'priestley-forecourt',
   'wilson-avenue',
   'medical-building',
+  'baldwin-spencer',
 ];
