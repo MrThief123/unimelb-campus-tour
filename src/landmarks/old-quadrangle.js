@@ -1,9 +1,10 @@
 // Old Quadrangle (Building 150). North, east and west wings 1854-57, north annexe 1875, south side 1969.
 // Everything is laid out in a local frame squared to the quad lawn: u runs east, v runs south, (0,0) = north-west
 // corner of the OSM courtyard hole. The lawn is ringed by cloisters you can walk through; ways in are the east-west
-// walk along the north side (open at both ends) and a central gateway from South Lawn.
+// walk along the north side (open at both ends) and the five open arches of the south front, facing South Lawn.
 import * as THREE from 'three';
 import { SURF } from '../kit.js';
+import { flight } from '../levels.js';
 
 const O = [55.69, -113.32], C = 0.9909, S = 0.1340, ROT = -Math.atan2(S, C);
 const xz = (u, v) => [O[0] + u * C - v * S, O[1] + u * S + v * C];
@@ -11,12 +12,25 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const STONE = 0xcbae84, STONE2 = 0xc0a178, TRIM = 0xdfc9a2, BACK = 0xb3966f, CAP = 0x6e6762, SLATE = 0x565360;
 const GLASS = 0x3f4550, BRICK = 0xa25a3c, PLASTER = 0xd59a5c, RIB = 0xbfa884, TIMBER = 0x553522, IRON = 0x2e2a2b;
+const PALE = 0xd6c6a3, PALE_TRIM = 0xe6d7b4, FRAME = 0x6e3d2c, STEP = [0x9b958c, 0xa39d93];
+const JUNIPER = [0x3f5a3c, 0x4b6641, 0x36503a, 0x55704a];
+// South front: five arches about the middle of the quad; loggia floor a little above the lawn, four steps down.
+const MID = 11.17, BAY = 4, ARCHES = [-2, -1, 0, 1, 2].map((k) => MID + k * BAY), OPEN = 2.75;
+const FRONT = 36.3, LAND = 37.5, FOOT = 39.6;
 const FLAGS = [0x9c8f80, 0xa29484, 0x968a7d, 0xa69783, 0x998c7e];
 
 export default {
   id: 'old-quadrangle', name: 'Old Quadrangle',
   replaces: ['r15584008', 'w459734246'],
-  build({ kit, ground }) {
+  terrain({ world, ground }) {
+    for (const s of world.steps || []) if (s.id === 1155959646) s.mode = 'omit';     // the old stoop and its rails
+    const floor = ground(...xz(MID, FRONT)) + 0.4, foot = ground(...xz(MID, FOOT));
+    return [
+      { ring: [xz(-3.8, 23), xz(26.1, 23), xz(26.1, LAND), xz(-3.8, LAND)], y: (x, z) => Math.max(floor, ground(x, z)) },
+      flight(xz(11, LAND), xz(11, FOOT), 23.6, floor, foot),
+    ];
+  },
+  build({ kit, world, ground }) {
     const colliders = [];
     const P = (u, y, v) => { const [x, z] = xz(u, v); return V3(x, y, z); };
     const g = (u, v) => ground(...xz(u, v));
@@ -55,7 +69,7 @@ export default {
     const band = (f, y, col = TRIM, h = 0.22, proud = 0.14) => block(f, (f.a + f.b) / 2, y, f.L + 0.05, h, proud * 2, col);
 
     // Crenellated parapet. y = top of the wall below. dark = slate-capped merlons (cloister and courtyard).
-    const crenel = (f, y, { dark = false, step = 2.2, h = 0.5, col = STONE } = {}) => {
+    const crenel = (f, y, { dark = false, step = 2.8, h = 0.5, col = STONE } = {}) => {
       band(f, y - 0.62, TRIM, 0.2, 0.17);
       block(f, (f.a + f.b) / 2, y - 0.02, f.L, 0.14, 0.42, TRIM, -0.12, true);
       const n = Math.max(1, Math.round(f.L / step)), w = f.L / n;
@@ -109,16 +123,16 @@ export default {
     };
 
     // Four-centred arch wall with open (walk-through) arches, both faces. arches: [{s, w, base}]
-    const arcade = (f, y0, y1, arches, { depth = 0.6, col = STONE, hood = true, spring = 2.35, rise = 0.95 } = {}) => {
+    const arcade = (f, y0, y1, arches, { depth = 0.6, col = STONE, trim = TRIM, hood = true, spring = 2.35, rise = 0.95, point = 0.26 } = {}) => {
       const H = y1 - y0, L = f.L, v2 = (a, b) => new THREE.Vector2(a, b);
       const at = (p, off = 0) => { const s = f.dir === 'n' || f.dir === 'e' ? f.a + p.x : f.b - p.x; return f.pt(s, y0 + p.y, -off); };
       const n = f.pt(f.a, 0, 1).sub(f.pt(f.a, 0, 0)).normalize();
       // the profile runs down to y0, so the outline is one notched polygon (holes may not touch the outline)
       const profiles = arches.map((o) => {
         const c = f.local(o.s), hw = o.w / 2, sp = o.base - y0 + spring, k = hw * rise, pts = [];
-        for (let i = 0; i <= 10; i++) {
-          const q = i / 10, x = c - hw + q * o.w, e = Math.abs(x - c) / hw;
-          pts.push(v2(x, sp + k * (0.74 * Math.sqrt(Math.max(0, 1 - e * e)) + 0.26 * (1 - e))));
+        for (let i = 0; i <= 8; i++) {
+          const q = i / 8, x = c - hw + q * o.w, e = Math.abs(x - c) / hw;
+          pts.push(v2(x, sp + k * ((1 - point) * Math.sqrt(Math.max(0, 1 - e * e)) + point * (1 - e))));
         }
         return { c, hw, sp, k, pts };
       }).sort((a, b) => a.c - b.c);
@@ -134,12 +148,12 @@ export default {
         const path = [v2(p.c - p.hw, 0), ...p.pts, v2(p.c + p.hw, 0)], mid = at(v2(p.c, p.sp * 0.6), depth / 2);
         for (let i = 0; i + 1 < path.length; i++) {
           const a = path[i], b = path[i + 1];
-          kit.quad(at(a), at(b), at(b, depth), at(a, depth), TRIM, 0, mid.clone().sub(at(v2((a.x + b.x) / 2, (a.y + b.y) / 2), depth / 2)));
+          kit.quad(at(a), at(b), at(b, depth), at(a, depth), trim, 0, mid.clone().sub(at(v2((a.x + b.x) / 2, (a.y + b.y) / 2), depth / 2)));
         }
         if (hood) for (let i = 0; i + 1 < p.pts.length; i++) {           // raised moulding round the head
           const a = p.pts[i], b = p.pts[i + 1];
           const grow = (q, d) => v2(p.c + (q.x - p.c) * (1 + d / p.hw), q.y + d);
-          kit.quad(at(grow(a, 0.08), -0.06), at(grow(b, 0.08), -0.06), at(grow(b, 0.28), -0.06), at(grow(a, 0.28), -0.06), TRIM, 0, n);
+          kit.quad(at(grow(a, 0.08), -0.06), at(grow(b, 0.08), -0.06), at(grow(b, 0.28), -0.06), at(grow(a, 0.28), -0.06), trim, 0, n);
         }
       }
     };
@@ -162,7 +176,7 @@ export default {
 
     // Stone flags following the terrain.
     const flags = (u0, u1, v0, v1) => {
-      const nu = Math.max(1, Math.round((u1 - u0) / 1.5)), nv = Math.max(1, Math.round((v1 - v0) / 1.6));
+      const nu = Math.max(1, Math.round((u1 - u0) / 1.9)), nv = Math.max(1, Math.round((v1 - v0) / 2));
       for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
         const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => {
           const u = u0 + (u1 - u0) * a / nu, v = v0 + (v1 - v0) * b / nv; return P(u, g(u, v) + 0.06, v);
@@ -216,9 +230,9 @@ export default {
     const fN = plane('s', V0, U0, U1), fW = plane('e', U0, V0, V1), fE = plane('w', U1, V0, V1), fS = plane('n', V1, U0, U1);
     const topN = g(11, V0) + 4.9, topW = g(0, 11) + 4.9, topE = g(22, 11) + 4.9, topS = g(11, V1) + 4.95;
     side(fN, topN, true); side(fW, topW, true); side(fE, topE, true); side(fS, topS, false);
-    crenel(fN, topN, { dark: true, step: 1.45, h: 0.4 });
-    crenel(fW, topW, { dark: true, step: 1.45, h: 0.4 });
-    crenel(fE, topE, { dark: true, step: 1.45, h: 0.4 });
+    crenel(fN, topN, { dark: true, step: 1.85, h: 0.4 });
+    crenel(fW, topW, { dark: true, step: 1.85, h: 0.4 });
+    crenel(fE, topE, { dark: true, step: 1.85, h: 0.4 });
 
     // cloister lead roofs (N, W, E)
     const lead = (u0, u1, v0, v1, y) => kit.quad(P(u0, y, v0), P(u1, y, v0), P(u1, y, v1), P(u0, y, v1), 0x6f6c70, 0, V3(0, 1, 0));
@@ -251,7 +265,7 @@ export default {
         const y = g(u, v) + 0.085, a = rnd() * 6.3, r = 0.1 + rnd() * 0.08;
         kit.tri(...[0, 2.1, 4.2].map((k) => P(u + Math.cos(a + k) * r, y, v + Math.sin(a + k) * r)), leaf[i % 4], 0, V3(0, 1, 0));
       };
-      for (let i = 0; i < 90; i++) {
+      for (let i = 0; i < 60; i++) {
         const u = U0 + rnd() * (U1 - U0), v = V0 + rnd() * (V1 - V0);
         scatter(u, v, i);
       }
@@ -318,46 +332,121 @@ export default {
       for (const [a, b] of [[BW, U0], [U1, BE]]) wall(plane('n', V1, a, b), topS, YS, [{ s: (a + b) / 2, w: 1.2, sill: topS + 1.0, h: 2.4, lights: 1 }], TRIM);
       band(f, topS - 0.05, TRIM, 0.25, 0.14);
       crenel(f, YS, { col: TRIM, step: 2.1 });
-      // the walk's back wall, with the gateway through to South Lawn
-      const gw = 11.17, gy = g(gw, BS), back = plane('n', BS, BW, BE);
-      arcade(back, 3.0, topS, [{ s: gw, w: 3.3, base: gy }], { depth: 0.4, col: BACK, hood: true, spring: 2.3, rise: 0.8 });
-      for (const s of [2.4, 6.4, 16, 20]) door(back, s, 1.5, 2.8);
     }
 
-    // ---------------- gateway from South Lawn ----------------
+    // ---------------- the loggia through the south range ----------------
+    const FY = g(MID, FRONT), GY = FY - 0.4;                     // patched floor; the ground as it was
+    const arches = ARCHES.map((c) => ({ s: c, w: OPEN, base: FY }));
+    const pointed = { spring: 2.6, rise: 0.85, point: 0.45, col: PALE, trim: PALE_TRIM };
+    // piers only are solid: the gaps between them are the arches
+    const piers = (v0, v1, u0, u1) => {
+      const edges = [u0, ...ARCHES.flatMap((c) => [c - OPEN / 2, c + OPEN / 2]), u1];
+      for (let i = 0; i < edges.length; i += 2) solid(edges[i], edges[i + 1], v0, v1);
+    };
+    const imposts = (f, v) => [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].forEach((k) => {
+      const c = MID + k * BAY;
+      block(f, c, FY - 0.3, 1.33, 0.8, 0.2, PALE_TRIM, 0.04);                                  // plinth
+      block(f, c, FY + 2.5, 0.62, 0.34, 0.16, PALE_TRIM, 0.05);
+      block(f, c, FY + 2.62, 0.5, 0.1, 0.19, CAP, 0.05, false, false);
+    });
     {
-      const a = 8.97, b = 13.37;
-      for (const [dir, line] of [['e', a], ['w', b]]) wall(plane(dir, line, BS + 0.4, 35.8), 3.0, g(11, 31) + 4.6, [], BACK);
-      for (const [i, j] of [[0, 1], [1, 2], [2, 3]]) vault(a, b, BS + 0.4 + i * 2.8, BS + 0.4 + j * 2.8, PLASTER, 0);
-      flags(a, b, BS, 36.6);
+      const back = plane('n', BS, BW, BE);
+      arcade(back, GY - 0.6, topS, arches, { ...pointed, depth: 0.6, hood: false });
+      piers(BS, BS + 0.6, BW, BE);
+      const L = ARCHES[0] - BAY / 2, R = ARCHES[4] + BAY / 2;
+      for (const [dir, u] of [['e', L], ['w', R]]) wall(plane(dir, u, BS + 0.6, FRONT - 0.8), GY - 0.6, FY + 4.6, [], BACK);
+      for (const c of ARCHES) vault(c - BAY / 2, c + BAY / 2, BS + 0.6, FRONT - 0.8, BACK, 0);
+      flags(L, R, BS, FRONT);
+      solid(BW, L, BS, FRONT); solid(R, BE, BS, FRONT);
     }
 
     // ---------------- outer faces ----------------
-    // south front, facing South Lawn: centre with the gateway between two projecting pavilions
+    // south front, facing South Lawn: five open arches under five hooded windows, between two lower ranges
     {
-      const gy = g(11.17, 36.3), top = gy + 10.6, gw = 11.17;
-      const mid = plane('s', 36.3, -0.8, 22.8);
-      arcade(mid, 2.6, gy + 4.9, [{ s: gw, w: 3.3, base: gy }], { depth: 0.5, spring: 2.4, rise: 0.85 });
-      for (const [a, b] of [[-0.8, gw - 2.4], [gw + 2.4, 22.8]]) {
-        const f = plane('s', 36.31, a, b);
-        for (const o of bays(a, b, 3, [{ w: 1.3, sill: gy + 1.3, h: 2.4 }])) {
-          along(f, o.s, o.sill, o.w, o.h, 0.06, GLASS, 0.02, { surf: SURF.glass });
-          along(f, o.s, o.sill + o.h + 0.05, o.w + 0.5, 0.18, 0.24, TRIM, 0.08);
-          along(f, o.s, o.sill - 0.16, o.w + 0.3, 0.16, 0.24, TRIM, 0.08);
-          along(f, o.s, o.sill, 0.1, o.h, 0.1, TRIM, 0.05);
+      const top = GY + 10.6, mid = plane('s', FRONT, -0.8, 22.8);
+      arcade(mid, GY - 0.6, FY + 4.9, arches, { ...pointed, depth: 0.8 });
+      piers(FRONT - 0.8, FRONT, -0.8, 22.8);
+      imposts(mid);
+      const wins = ARCHES.map((c) => ({ s: c, w: 1.15, sill: FY + 5.9, h: 2.25, lights: 1 }));
+      wall(mid, FY + 4.9, top, wins, PALE);
+      const n = V3(-S, 0, C);
+      for (const o of wins) {
+        const t = o.sill + o.h, h = o.w / 2 - 0.05;
+        for (const k of [-1, 1]) {
+          block(mid, o.s + k * (o.w / 2 + 0.3), t - 0.3, 0.14, 0.57, 0.2, PALE_TRIM, 0.05);       // hood returns
+          block(mid, o.s + k * (o.w / 2 + 0.42), t - 0.3, 0.2, 0.14, 0.2, PALE_TRIM, 0.05);
+          strip(mid.pt(o.s + k * h, o.sill, -0.22), mid.pt(o.s + k * h, t, -0.22), 0.12, FRAME, n);
         }
+        block(mid, o.s, t + 0.1, o.w + 0.74, 0.17, 0.2, PALE_TRIM, 0.05);
+        for (const y of [o.sill + 0.06, t - 0.06]) strip(mid.pt(o.s - o.w / 2, y, -0.22), mid.pt(o.s + o.w / 2, y, -0.22), 0.12, FRAME, n);
       }
-      wall(mid, gy + 4.9, top, bays(-0.8, 22.8, 7, [{ w: 1.3, sill: gy + 6, h: 2.6, lights: 2 }]));
-      band(mid, gy + 4.85);
-      crenel(mid, top, { step: 2.1 });
-      for (const s of [gw - 2.4, gw + 2.4]) buttress(mid, s, gy - 0.6, top - 0.8, 0.6, 0.6);
-      for (const s of [gw - 2.4, gw + 2.4]) lantern(mid, s, gy + 3, 0.6);
+      // parapet: a long merlon over each pier and a short one over each arch
+      band(mid, top - 1.05, PALE_TRIM, 0.22, 0.18);
+      block(mid, (mid.a + mid.b) / 2, top - 0.02, mid.L, 0.14, 0.46, PALE_TRIM, -0.12, true);
+      const merlon = (a, b) => {
+        block(mid, (a + b) / 2, top + 0.1, b - a, 0.5, 0.36, PALE, -0.12, true);
+        block(mid, (a + b) / 2, top + 0.6, b - a + 0.08, 0.14, 0.48, CAP, -0.1, true);
+      };
+      for (let k = -2.5; k <= 2.5; k++) merlon(Math.max(mid.a, MID + k * BAY - 1.3), Math.min(mid.b, MID + k * BAY + 1.3));
+      for (const c of ARCHES) merlon(c - 0.34, c + 0.34);
+      for (const s of [-0.45, 22.45]) buttress(mid, s, GY - 0.6, top - 1.2, 0.4, 0.6);
+
+      // the flanking ranges, two storeys, stepping forward
+      const low = GY + 8.6;
       for (const [a, b] of [[-11.4, -0.8], [22.8, 33.3]]) {
-        facade(plane('s', 40, a, b), top + 0.7, 3, { w: 1.6 });
-        wall(plane('w', a, 36.3, 40), 2.6, top + 0.7); wall(plane('e', b, 36.3, 40), 2.6, top + 0.7);
-        crenel(plane('w', a, 36.3, 40), top + 0.7); crenel(plane('e', b, 36.3, 40), top + 0.7);
+        const f = plane('s', 40, a, b);
+        wall(f, GY - 0.8, low, bays(a, b, 3, [{ w: 1.8, sill: GY + 1.1, h: 2.4, lights: 3 }, { w: 1.4, sill: GY + 5.1, h: 1.9, lights: 2 }]), PALE);
+        band(f, GY + 0.4, STONE2, 0.25, 0.12);
+        band(f, GY + 4.3, PALE_TRIM, 0.2, 0.12);
+        for (let i = 0; i <= 3; i++) buttress(f, Math.min(Math.max(a + f.L * i / 3, a + 0.3), b - 0.3), GY - 0.5, low - 1.1, 0.42, 0.5);
+        crenel(f, low, { col: PALE });
+        for (const [dir, line] of [['w', a], ['e', b]]) {
+          const side = plane(dir, line, FRONT, 40);
+          wall(side, GY - 0.8, low, [], PALE); crenel(side, low, { col: PALE });
+        }
+        const rear = plane('s', FRONT, a, b);
+        wall(rear, low - 0.2, GY + 10.2, [], PALE); crenel(rear, GY + 10.2, { col: PALE });
       }
     }
+
+    // ---------------- steps, hedge and trees on the South Lawn side ----------------
+    {
+      const rise = (FY - g(MID, FOOT)) / 4;
+      for (let k = 0; k < 4; k++) {
+        const v0 = k ? LAND + 0.3 + (k - 1) * 0.6 : FRONT, v1 = LAND + 0.3 + k * 0.6, y = g(MID, FOOT) - 0.3;
+        box(11, y, (v0 + v1) / 2, 23.55, FY + 0.05 - k * rise - y, v1 - v0, STEP[k % 2]);
+      }
+      for (const u of [-0.45, 22.45]) {
+        const a = P(u, FY + 0.95, 37.6), b = P(u, g(u, FOOT) + 0.95, FOOT);
+        bar(a, b, 0.06, IRON);
+        for (const q of [a, b]) kit.box(q.x, q.y - 1, q.z, 0.06, 1, 0.06, IRON);
+      }
+
+      // juniper west of the path: low spreading bushes, crowded together, with sprigs standing out of them
+      let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const HU0 = -6.2, HU1 = 5.8, HV0 = 47, HV1 = 75;
+      const up = V3(0, 1, 0);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 9; j++) {
+        const u = HU0 + (HU1 - HU0) * (i + 0.5) / 3 + (rnd() - 0.5) * 1.6, v = HV0 + (HV1 - HV0) * (j + 0.5) / 9 + (rnd() - 0.5) * 1.3;
+        const c = P(u, g(u, v) + 0.12, v), r = 1.55 + rnd() * 0.6;
+        const m = new THREE.Matrix4().compose(c, new THREE.Quaternion().setFromAxisAngle(up, rnd() * 6.3), V3(r, 0.45 + rnd() * 0.4, r * (0.75 + rnd() * 0.25)));
+        const blob = new THREE.IcosahedronGeometry(1, 0);
+        kit.add(blob, JUNIPER[(rnd() * 4) | 0], 0, m); blob.dispose();
+      }
+      for (let i = 0; i < 100; i++) {
+        const u = HU0 + rnd() * (HU1 - HU0), v = HV0 + rnd() * (HV1 - HV0), y = g(u, v) + 0.55 + rnd() * 0.3, a = rnd() * 6.3;
+        const tip = P(u + Math.cos(a) * 0.35, y + 0.3 + rnd() * 0.2, v + Math.sin(a) * 0.35);
+        kit.tri(P(u - Math.sin(a) * 0.22, y, v + Math.cos(a) * 0.22), P(u + Math.sin(a) * 0.22, y, v - Math.cos(a) * 0.22), tip, JUNIPER[i % 4], 0, up);
+      }
+      solid(HU0, HU1, HV0, HV1, g(0, HV0) + 1);
+
+      // a plane each side, close to the front
+      for (const [u, v] of [[-7.5, 43], [23.5, 43]]) {
+        const [x, z] = xz(u, v);
+        if (!world.trees.some((t) => Math.hypot(t[0] - x, t[1] - z) < 3)) world.trees.push([x, z]);
+      }
+    }
+
     // west front of the west range, and the east front
     facade(plane('w', -11.4, 0.15, 23.2), YW, 5);
     facade(plane('e', 33.35, 0.5, 36.3), YW, 7);
@@ -485,14 +574,14 @@ export default {
     roof(-7.6, 13.5, YW - 0.3, 34, 7.2, 2.8, 'v', 3.6);                      // west range
     roof(29.7, 17, YW - 0.3, 40.5, 6.9, 2.8, 'v', 3.4);                      // east range
     roof(11.2, 29.6, YS - 0.4, 30, 13, 2.6, 'u', 6);                         // south
-    roof(-6.1, 38, g(11.17, 36.3) + 10.9, 9.6, 4, 1.2, 'u', 2);
-    roof(28.05, 38, g(11.17, 36.3) + 10.9, 9.6, 4, 1.2, 'u', 2);
+    roof(-6.1, 38, GY + 8.4, 9.6, 4, 1.2, 'u', 2);
+    roof(28.05, 38, GY + 8.4, 9.6, 4, 1.2, 'u', 2);
     roof(-20.6, 29.6, g(-25, 30) + 10.0, 19, 12.4, 2.8, 'u', 4);             // south-west wing
     roof(-34.9, 35.9, g(-25, 30) + 10.6, 8.8, 9, 2.8, 'v', 4);
     // flat infill under the hips where the ranges meet
     lead(-11.4, BW, BN, 0.5, YW - 0.35); lead(BE, 33.3, BN, 0.5, YW - 0.35);
     lead(-11.4, BW, V1, 36.3, YS - 0.45); lead(BE, 33.3, V1, 36.3, YS - 0.45);
-    lead(-11.4, -0.8, 36.3, 40, g(11.17, 36.3) + 10.8); lead(22.8, 33.3, 36.3, 40, g(11.17, 36.3) + 10.8);
+    lead(-11.4, -0.8, 36.3, 40, GY + 8.5); lead(22.8, 33.3, 36.3, 40, GY + 8.5);
     lead(-13.5, -11.4, BN, 0.15, YW - 0.35);
     const chimney = (u, v, y0, h) => {
       box(u, y0, v, 0.95, h, 0.75, STONE, { surf: SURF.stone });
@@ -505,13 +594,13 @@ export default {
     // ---------------- solid blocks ----------------
     solid(-13.5, 36.15, -13.8, BN);                                  // north wing
     solid(-11.4, BW, V0, 36.3); solid(BE, 33.35, V0, 36.3);          // west and east ranges
-    solid(BW, 8.97, BS, 36.3); solid(13.37, BE, BS, 36.3);           // south, either side of the gateway
     solid(-11.4, -0.8, 36.3, 40); solid(22.8, 33.35, 36.3, 40);      // pavilions
     solid(-30.2, -11.4, 23.2, 36); solid(-39.6, -30.2, 31.5, 40.3);  // south-west wing
 
     return {
       colliders,
-      clear: [[xz(-4, -4), xz(27, -4), xz(27, 37), xz(-4, 37)]],
+      clear: [[xz(-4, -4), xz(27, -4), xz(27, 37), xz(-4, 37)],
+        [xz(-4, 36), xz(14.8, 36), xz(14.8, 80), xz(-4, 80)]],                       // the path and the juniper
     };
   },
 };

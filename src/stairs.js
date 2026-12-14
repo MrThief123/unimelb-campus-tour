@@ -85,8 +85,18 @@ function openStair(kit, world, s) {
   const [ax, az] = s.p[0], [bx, bz] = s.p[s.p.length - 1], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
   const rot = Math.atan2(-uz, ux), y0 = world.ground(ax, az), run = L - 1.3, steel = 0x6b7278;
   const at = (u, o) => [ax + ux * u - uz * o, az + uz * u + ux * o];
-  for (let j = 0; j < s.n; j++) { const [x, z] = at((run * (j + 0.5)) / s.n, 0); kit.box(x, y0 + (s.rise * (j + 1)) / s.n - 0.05, z, run / s.n * 0.85, 0.05, s.w, steel, { rot }); }
-  for (const side of [-1, 1]) {
+  for (let j = 0; j < s.n; j++) {
+    const [x, z] = at((run * (j + 0.5)) / s.n, 0), top = y0 + (s.rise * (j + 1)) / s.n;
+    if (s.solid) kit.box(x, top - 0.34, z, run / s.n + 0.01, 0.34, s.w, TREAD.concrete.tone[j % 2], { rot });
+    else kit.box(x, top - 0.05, z, run / s.n * 0.85, 0.05, s.w, steel, { rot });
+  }
+  if (s.solid) for (const side of [-1, 1]) {      // concrete balustrade walls climbing with the flight, on a pier
+    const o = (s.w / 2 + 0.1) * side, a = at(0, o), b = at(run, o), c = at(L, o), hi = y0 + s.rise;
+    slab(kit, a, b, 0.12, [y0 - 0.2, hi - 0.6], [y0 + 0.7, hi + 0.7], SIDE.concrete.wall);
+    slab(kit, b, c, 0.12, [hi - 0.6, hi - 0.6], [hi + 0.7, hi + 0.7], SIDE.concrete.wall);
+    kit.box(b[0], world.ground(...b) - 0.2, b[1], 0.3, hi - world.ground(...b) - 0.3, 0.3, SIDE.concrete.wall);
+  }
+  for (const side of s.solid ? [] : [-1, 1]) {
     const o = (s.w / 2) * side, [x0, z0] = at(0, o), [x1, z1] = at(run, o), [x2, z2] = at(L, o);
     kit.beam([x0, y0, z0], [x1, y0 + s.rise - 0.1, z1], 0.14, 0x454b52);
     for (const [x, z] of [[x1, z1], [x2, z2]]) kit.box(x, world.ground(x, z) - 0.1, z, 0.12, y0 + s.rise - world.ground(x, z), 0.12, 0x454b52);
