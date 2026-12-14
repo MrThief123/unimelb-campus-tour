@@ -1,0 +1,8 @@
+node_modules/
+dist/
+labs/
+data/osm/
+data/dem/
+.DS_Store
+campus_bounds_map.png
+.claude/
