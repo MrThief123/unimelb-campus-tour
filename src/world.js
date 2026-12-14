@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { U, worldMaterial, shaderMaterial, casts } from './shading.js';
 import { Kit, area, insideRing, obb, SURF } from './kit.js';
 import { PALETTE as P } from './palette.js';
+import { applyPatches } from './levels.js';
 
 export async function loadData() {
   const [world, hbuf] = await Promise.all([
@@ -150,7 +151,19 @@ export function buildGround(scene, world, renderer, phone) {
     }
     for (let j = 0; j < m.nz - 1; j++) for (let i = 0; i < m.nx - 1; i++) {
       const a = j * m.nx + i, b = a + 1, c = a + m.nx, d = c + 1;
-      if (keep(m.x0 + i * m.step, m.z0 + j * m.step, m.step)) idx.push(a, c, b, b, c, d);
+      const cx = m.x0 + i * m.step, cz = m.z0 + j * m.step;
+      if (!keep(cx, cz, m.step)) continue;
+      const cut = uvOf && (world.patches || []).some(({ box }) => cx - 4 < box[2] && cx + m.step + 4 > box[0] && cz - 4 < box[3] && cz + m.step + 4 > box[1]);
+      if (!cut) { idx.push(a, c, b, b, c, d); continue; }
+      const N = 10, first = pos.length / 3;
+      for (let v = 0; v <= N; v++) for (let u = 0; u <= N; u++) {
+        const x = Math.min(cx + (u / N) * m.step, x1), z = Math.min(cz + (v / N) * m.step, z1);
+        pos.push(x, world.ground(x, z), z); uv.push(...uvOf(x, z));
+      }
+      for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) {
+        const p = first + v * (N + 1) + u;
+        idx.push(p, p + N + 1, p + 1, p + 1, p + N + 1, p + N + 2);
+      }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -178,12 +191,24 @@ export function buildGround(scene, world, renderer, phone) {
 export async function loadLandmarks(scene, world, only = null) {
   const { LANDMARKS } = await import('./landmarks/index.js');
   const out = { replaced: new Set(), colliders: [], clear: [], report: [] };
-  for (const slug of LANDMARKS) {
+  const mods = [], patches = [];
+  const byId = (id) => { const x = world.byId.get(id); if (!x) throw new Error('no building ' + id); return x; };
+  for (const slug of LANDMARKS) {   // load first: ground patches must be in place before anything is built on them
     if (only && !only.includes(slug)) continue;
     try {
       const lm = (await import(`./landmarks/${slug}.js`)).default;
+      patches.push(...(lm.terrain?.({ world, ground: world.ground, b: byId }) || []));
+      mods.push([slug, lm]);
+    } catch (e) {
+      console.error(`landmark ${slug} failed:`, e);
+      out.report.push({ slug, ok: false, error: String(e) });
+    }
+  }
+  applyPatches(world, patches);
+  for (const [slug, lm] of mods) {
+    try {
       const kit = new Kit();
-      const res = lm.build({ kit, world, ground: world.ground, b: (id) => { const x = world.byId.get(id); if (!x) throw new Error('no building ' + id); return x; } }) || {};
+      const res = lm.build({ kit, world, ground: world.ground, b: byId }) || {};
       const tris = kit.triangles;
       if (tris) { const mesh = casts(new THREE.Mesh(kit.build(), worldMaterial)); mesh.name = 'lm:' + slug; scene.add(mesh); }
       for (const id of lm.replaces || []) out.replaced.add(id);
