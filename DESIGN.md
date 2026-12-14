@@ -44,3 +44,8 @@ the System Garden, stair levels and styles, grounds detail between buildings, tr
 Fourth pass, from side-by-side Street View photos: South Lawn raised on its car park deck with its flights, the
 Professors Walk garden, the Old Arts west entrance, the Old Quadrangle south arches and the Tin Alley lawn. Also
 the 1888 Building, 757 Swanston Street, Building 125 and the Engineering Workshops.
+
+Fifth pass: Wilson Avenue, the Raymond Priestley Building and its forecourt, the Baldwin Spencer Building and North
+Lawn, the Medical Building, the south face of the Glyn Davis Building, Old Agriculture, the tennis and netball courts,
+Parkville Station and the Welcome Garden, and University Square with FBE, The Spot, the Business School and
+Graduate House.

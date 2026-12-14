@@ -11,12 +11,37 @@ const W = (u, v) => [ORIGIN[0] + u * C - v * S, ORIGIN[1] + u * S + v * C];
 const WHITE = 0xd8d3c8, CONC = 0xc2bbac, FRAME = 0x85888c, DARK = 0x3b3d42, PANE = 0x34404c, SHOP = 0x2f3a40, SOFFIT = 0x6f6c68;
 const ZINC = [0xbdb9ae, 0xaca99f, 0x99978f], STEEL = 0xcfd0cc, TIMBER = 0x7a5138;
 const STONE = 0xbb9a72, STONE_L = 0xcbae87, STONE_D = 0x9c7e5b, BLUE = 0x57545a, DOOR = 0x4a2f24, TEAL = 0x86d2c4;
+/** Piecewise-linear [[u, value]...]. */
+const along = (pts, u) => {
+  if (u <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) if (u <= pts[i][0]) {
+    const [a0, a1] = pts[i - 1], [c0, c1] = pts[i];
+    return a1 + (c1 - a1) * (u - a0) / (c0 - a0);
+  }
+  return pts[pts.length - 1][1];
+};
+// The lawn that banks up against the south glazing: its southern edge (the mapped grass area) and the mound's height.
+const EDGE = [[10, 7.8], [24, 10.3], [40.6, 12.8], [49.6, 10.2], [52, 12.8], [72, 8]];
+const MOUND = [[10, 0], [16, 0.35], [26, 1.05], [36, 1.7], [45, 1.6], [53, 0.95], [61, 0.2], [72, 0]];
+const mound = (u, v) => {
+  const t = Math.min(1, Math.max(0, (along(EDGE, u) - 0.5 - v) / 6));
+  return along(MOUND, u) * t * t * (3 - 2 * t);
+};
+const local = (x, z) => [(x - ORIGIN[0]) * C + (z - ORIGIN[1]) * S, -(x - ORIGIN[0]) * S + (z - ORIGIN[1]) * C];
 const rnd = (i) => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 
 export default {
   id: 'glyn-davis', name: 'Glyn Davis Building',
   replaces: ['w301866004'],
-  build({ kit, b }) {
+  terrain({ world, ground }) {
+    const lawn = [W(10, -1.4), W(72, -1.4), ...[...EDGE].reverse().map(([u, v]) => W(u, v))];
+    // brick paving from the path to the walls, then the lawn painted back over it
+    world.areas.push({ k: 'paving', r: [W(-2, -1), W(70, -1), W(65, -46), W(86, -46), W(86, 19.5), W(-2, 19.5)] });
+    world.areas.push({ k: 'grass', r: lawn });
+    for (const [u, v] of [[35, 16.2], [51, 17.6]]) world.trees.push(W(u, v));
+    return [{ ring: lawn, y: (x, z) => ground(x, z) + mound(...local(x, z)) }];
+  },
+  build({ kit, world, ground, b }) {
     const bd = b('w301866004'), Y = bd.y, base = bd.y0 - 0.6 - Y;          // base: wall foot, relative to Y
     const V3 = (u, v, y) => { const [x, z] = W(u, v); return new THREE.Vector3(x, Y + y, z); };
     const box = (u0, u1, v0, v1, y0, y1, col, surf = 0) => {
@@ -68,44 +93,75 @@ export default {
 
     // ---------------- south bar: white precast with scattered ribbon windows ----------------
     const PAR = 19.4;
-    // wall coordinate s runs from the east end (u = 72) westward
-    const win = (u, w, sill, h, y0) => ({ u: 72 - u - w, w, sill: sill - y0, h });
+    // Upper wall, west of the projecting east volume: openings are placed by u (from the west corner).
     const west = [
-      [1.4, 7.6, 14.6, 3.9], [11.2, 2.8, 14.9, 3.0], [1.4, 9.6, 8.7, 4.3], [12.2, 5.6, 11.4, 2.8], [20.6, 2.2, 10.6, 3.0],
-      [24.8, 4.2, 11.0, 2.6], [13.6, 9.4, 5.3, 2.8], [23.8, 6.6, 7.6, 2.4], [32.2, 3.4, 13.2, 1.7], [29.5, 5.0, 4.7, 1.2],
+      [1.4, 7.6, 14.6, 3.9], [11.2, 2.8, 14.9, 3.0], [1.4, 9.6, 9.3, 4.3], [12.2, 5.6, 11.4, 2.8], [20.6, 2.2, 10.6, 3.0],
+      [24.8, 4.2, 11.0, 2.6], [13.6, 9.4, 9.2, 1.7], [23.8, 6.6, 9.2, 1.5], [32.2, 3.4, 13.2, 1.7], [29.5, 5.0, 9.3, 1.2],
     ];
     const WIN = { glass: PANE, mullion: FRAME, depth: 0.22, trim: 0xb9b4aa };
-    wall([38, 0], [0, 0], 4.1, PAR, WHITE, {
-      ...WIN, openings: west.filter((q) => q[0] < 36).map(([u, w, s, h]) => ({ u: 38 - u - w, w, sill: s - 4.1, h })),
-    });
+    wall([38, 0], [0, 0], 8.8, PAR, WHITE, { ...WIN, openings: west.map(([u, w, s, h]) => ({ u: 38 - u - w, w, sill: s - 8.8, h })) });
     const grid = [];
     for (let row = 0; row < 4; row++) {
       let u = 39 + rnd(row) * 1.5;
-      for (let i = 0; u < 66; i++) {
+      for (let i = 0; u < 57; i++) {
         const k = row * 31 + i, w = rnd(k + 1) < 0.3 ? 2.6 : 1.35;
-        if (u + w < 67.6 && rnd(k + 2) > 0.1) grid.push(win(u, w, 7.7 + row * 2.9 + (rnd(k + 4) - 0.5) * 0.5, rnd(k + 6) < 0.25 ? 1.1 : 1.7, 6.9));
+        if (u + w < 59 && rnd(k + 2) > 0.1) grid.push({ u: 60 - u - w, w, sill: 0.6 + row * 2.6 + (rnd(k + 4) - 0.5) * 0.4, h: rnd(k + 6) < 0.25 ? 1.1 : 1.6 });
         u += w + 0.75 + rnd(k + 7) * 0.5;
       }
     }
-    grid.push(win(68.2, 1.6, 14.4, 2.4, 6.9), win(68.2, 1.6, 9.8, 2.4, 6.9));
-    wall([72, 0], [38, 0], 6.9, PAR, WHITE, { glass: PANE, depth: 0.2, trim: 0xb9b4aa, openings: grid });
+    wall([60, 0], [38, 0], 8.8, PAR, WHITE, { glass: PANE, depth: 0.2, trim: 0xb9b4aa, openings: grid });
     // precast panel joints
-    for (let u = 4.6; u < 72; u += 6.3) box(u, u + 0.05, 0.0, 0.035, u < 38 ? 4.2 : 6.95, 5.2, CONC);
-    // eastern ribbon window under the raked band, and the white step beneath it
-    wall([72, -0.25], [38, -0.25], 4.4, 6.9, FRAME, { surf: SURF.curtain });
-    box(38, 72, -0.5, 0, 6.75, 6.95, WHITE);
-    for (const [u0, u1, lo, hi] of [[38, 52, 3.7, 4.9], [52, 62, 3.7, 4.55], [62, 72, 3.4, 4.3]]) box(u0, u1, -1.3, 0, lo, hi, WHITE);
-    // underside of the white wall and the leaning ground-floor glazing
-    quad([[0, 0, 4.1], [38, 0, 4.1], [38, -1.5, 4.1], [0, -1.5, 4.1]], SOFFIT, 0, new THREE.Vector3(0, -1, 0));
-    wall([72, -1.45], [3.2, -1.45], base, 4.4, DARK);
-    quad([[5, -1.38, 0.25], [70, -1.38, 0.25], [70, -1.38, 3.75], [5, -1.38, 3.75]], SHOP);
-    for (let u = 6; u < 69; u += 1.55) {
-      const lean = Math.min(1.5, Math.max(0, (u - 18) / 16));
-      beam([u, -1.32, 0.1], [u + lean, -1.32, 3.9], 0.11, FRAME);
+    for (let u = 4.6; u < 58; u += 6.3) box(u, u + 0.05, 0.0, 0.035, 8.8, 9.3, CONC);
+    // the long ribbon window over the raked band, the full length of the face
+    wall([72, -0.15], [0, -0.15], 5.0, 8.8, FRAME, { surf: SURF.curtain });
+    box(0, 60, -0.3, 0.06, 8.7, 8.95, WHITE);
+    for (let u = 2; u < 72; u += 2.1) beam([u, -0.08, 5.6], [u, -0.08, 8.7], 0.07, STEEL);
+
+    // the white volume at the east end, standing proud of the wall, with three storeys of big windows
+    const E0 = 60.4, E1 = 72.15, EV = 0.55, ETOP = 21.2;
+    const bigs = [9.7, 13.0, 16.4].map((s, i) => ({ u: E1 - 70.4, w: i === 0 ? 5.6 : 5.0, sill: s - 8.8, h: i === 2 ? 3.0 : 2.5 }));
+    wall([E1, EV], [E0, EV], 8.8, ETOP, WHITE, { ...WIN, openings: bigs });
+    wall([E0, EV], [E0, -2.4], 8.8, ETOP, WHITE);
+    wall([E1, -2.4], [E1, EV], 8.8, ETOP, WHITE);
+    wall([E0, -2.4], [E1, -2.4], PAR, ETOP, WHITE);
+    cap([[E0, EV], [E0, -2.4], [E1, -2.4], [E1, EV]], ETOP, 0x8d8a86);
+    quad([[E0, EV, 8.8], [E1, EV, 8.8], [E1, -0.2, 8.8], [E0, -0.2, 8.8]], SOFFIT, 0, new THREE.Vector3(0, -1, 0));
+    for (const y of [12.45, 15.95]) box(E0, E1, EV, EV + 0.03, y, y + 0.05, CONC);
+    for (const u of [62.6, 66.8]) box(u, u + 0.05, EV, EV + 0.03, 8.9, ETOP, CONC);
+
+    // raked white band over the tilted glazing: thin in the west, a deep wedge running past the east corner
+    const yGlass = (u) => along([[0, 4.1], [44, 4.1], [72, 4.9]], u);
+    const yBand = (u) => along([[0, 5.7], [30, 5.5], [44, 5.7], [58, 6.5], [72.9, 8.9]], u);
+    const BANDU = [0, 8, 16, 24, 30, 37, 44, 51, 58, 65, 72.9];
+    for (let i = 1; i < BANDU.length; i++) {
+      const u0 = BANDU[i - 1], u1 = BANDU[i], f = 0.7;
+      quad([[u0, f, yGlass(u0)], [u1, f, yGlass(u1)], [u1, f, yBand(u1)], [u0, f, yBand(u0)]], WHITE, 0, new THREE.Vector3(-S, 0, C));
+      quad([[u0, f, yBand(u0)], [u1, f, yBand(u1)], [u1, -0.2, yBand(u1)], [u0, -0.2, yBand(u0)]], 0xcfcac0, 0, new THREE.Vector3(0, 1, 0));
+      quad([[u0, f, yGlass(u0)], [u1, f, yGlass(u1)], [u1, -1.45, yGlass(u1)], [u0, -1.45, yGlass(u0)]], SOFFIT, 0, new THREE.Vector3(0, -1, 0));
     }
-    box(2.4, 3.3, -1.5, -0.05, base, 4.1, CONC);
-    // grass wedge in front of the eastern glazing
-    quad([[30, 2.6, 0.06], [68, 2.6, 0.06], [66, -0.9, 0.9], [40, -0.9, 0.5]], 0x7f8a3c);
+    quad([[72.9, 0.7, yGlass(72.9)], [72.9, -0.3, yGlass(72.9)], [72.9, -0.3, yBand(72.9)], [72.9, 0.7, yBand(72.9)]], WHITE, 0, new THREE.Vector3(C, 0, S));
+
+    // the glazed plinth: panes leaning back under the band, mullions raked, upright again at the east corner
+    wall([72, -1.45], [0.5, -1.45], base, 4.2, DARK);
+    const vFoot = (u) => along([[0, 0.35], [8, 0.75], [52, 0.75], [66, -1.0], [72, -1.15]], u);
+    const rake = (u) => along([[0, 0.1], [18, 0.2], [40, 1.5], [56, 0.9], [64, 0.15], [72, 0.05]], u);
+    const foot = (u) => {                               // [u, v, y] where the mullion at u meets the unraised ground
+      const v = vFoot(u), [x, z] = W(u, v);
+      return [u, v, (world.baseGround || world.ground)(x, z) - Y - 0.1];
+    };
+    const head = (u) => { const t = Math.min(71.9, u + rake(u)); return [t, -1.3, yGlass(t)]; };
+    for (let u = 1.2; u < 71.9; u += 1.55) {
+      const u1 = Math.min(71.9, u + 1.55), f0_ = foot(u), f1 = foot(u1), h0 = head(u), h1 = head(u1);
+      const run = f0_[1] + 1.3, rise = h0[2] - f0_[2];
+      quad([f0_, f1, h1, h0], PANE, SURF.glass, new THREE.Vector3(-S * rise, run, C * rise).normalize());
+      beam([f0_[0], f0_[1] + 0.05, f0_[2]], [h0[0], h0[1] + 0.05, h0[2]], 0.17, 0x4f4645);
+    }
+    beam(foot(71.9).map((q, i) => q + (i === 1 ? 0.05 : 0)), head(71.9), 0.16, STEEL);
+    for (const u of [1.2, 71.9]) {                      // triangular ends of the leaning run
+      const ft = foot(u), h = head(u);
+      kit.tri(V3(...ft), V3(...h), V3(u, -1.45, ft[2]), DARK, 0);
+    }
+
     // roof pop-ups breaking the parapet: one tall bay near the west, a row of small ones to the east
     const popup = (u, w, y0, y1) => {
       box(u, u + w, -2.6, 0.1, y0, y1, WHITE);
@@ -113,7 +169,7 @@ export default {
       beam([u + w / 2, 0.17, y0 + 0.2], [u + w / 2, 0.17, y1 - 0.25], 0.08, FRAME);
     };
     popup(17.2, 4.8, 15.0, 22.4);
-    for (let u = 39.5; u < 65; u += 3.6) popup(u, 1.5, 17.0, 21.0);
+    for (let u = 39.5; u < 58; u += 3.6) popup(u, 1.5, 17.0, 21.0);
     // parapet cap, roof, and the blade edges at the south-west corner
     box(0, 72, -0.35, 0, PAR, PAR + 0.25, WHITE);
     cap([[0, 0], [0, -12.4], [65.3, -14.8], [72, 0]], PAR, 0x8d8a86);
@@ -124,9 +180,19 @@ export default {
     const eastEnd = [[65.3, -14.8], [67.5, -14.4], [67.7, -8.1], [72, 0]];
     for (let i = 0; i < 3; i++) {
       shopfront(eastEnd[i], eastEnd[i + 1], 4.2);
-      wall(eastEnd[i], eastEnd[i + 1], 4.2, PAR, WHITE);
+      floors(eastEnd[i], eastEnd[i + 1], 4.2, PAR);
     }
-    screen([67.7, -8.1], [72, 0], 6.5, 18.8);
+    // here the sunshades are deep blades standing square to the glass, reading as a comb from along the face
+    for (let i = 0; i < 3; i++) {
+      const [au, av] = eastEnd[i], [cu, cv] = eastEnd[i + 1], L = Math.hypot(cu - au, cv - av);
+      const tu = (cu - au) / L, tv = (cv - av) / L;
+      for (let t = 0.3; t < L - 0.1; t += 0.8) {
+        const k = i * 40 + Math.round(t * 3), y0 = 5.6 + rnd(k) * 0.7, y1 = 21.2 + rnd(k + 1) * 0.9;
+        const q = (out, y) => [au + tu * t + tv * out, av + tv * t - tu * out, y];
+        quad([q(0.12, y0), q(0.85, y0), q(0.85, y1), q(0.12, y1)], ZINC[k % 3]);
+        beam(q(0.85, y0), q(0.85, y1), 0.09, STEEL);
+      }
+    }
 
     // ---------------- west face either side of the bank ----------------
     shopfront([1.1, -2.4], [1.1, -12.4]);
@@ -259,18 +325,107 @@ export default {
     }
     box(38, 50, -47, -37, PAR, PAR + 2.2, 0xb6b3ad);
 
+    const seats = forecourt({ kit, ground, V3 });
+
     const ring = (pts, top) => ({ r: pts.map((p) => W(...p)), top: Y + top });
     return {
       colliders: [
         ring([[0, 0], [1.1, -12.4], [0.3, -12.4], [0.3, -32], [-0.5, -32], [-0.4, -48], [0.4, -64], [10, -64], [13, -48],
           [14.4, -44], [14.6, -52], [34.6, -52], [34.7, -48.5], [44, -48.5], [44, -51.7], [51.2, -48], [51.2, -47],
-          [65.5, -47], [65.3, -14.8], [67.5, -14.4], [67.7, -8.1], [72, 0]], PAR),
+          [65.5, -47], [65.3, -14.8], [67.5, -14.4], [67.7, -8.1], [72, 0], [72, -1.0], [64, -0.8], [54, 0.7], [1, 0.7]], PAR),
         ring([[65.5, -47.5], [79.2, -47.5], [79.2, -43.1], [65.5, -43.1]], 3),
+        ...seats,
       ],
-      clear: [bd.r],
+      // one mapped tree would stand right in front of the glazed corner, where there is none
+      clear: [bd.r, [[248.4, -117.4], [250.4, -117.4], [250.4, -115.4], [248.4, -115.4]]],
     };
   },
 };
+
+// The forecourt south and east of the building: seat edge round the lawn, timber platform benches, lamp posts, sign,
+// bike hoops, planting beds and the stone balls by the entry. Returns the colliders for the bulky things.
+function forecourt({ kit, ground, V3 }) {
+  const colliders = [];
+  const G = (u, v) => ground(...W(u, v));
+  /** Box in the local frame, its foot y0 above (u,v)'s ground. */
+  const box = (u, v, du, dv, y0, h, col, surf = 0) => {
+    const [x, z] = W(u, v);
+    kit.box(x, G(u, v) + y0, z, du, h, dv, col, { rot: ROT, surf });
+  };
+  const at = (u, v, y) => { const [x, z] = W(u, v); return [x, G(u, v) + y, z]; };
+  const solid = (u, v, du, dv, top) => colliders.push({
+    r: [W(u - du / 2, v - dv / 2), W(u + du / 2, v - dv / 2), W(u + du / 2, v + dv / 2), W(u - du / 2, v + dv / 2)], top: G(u, v) + top,
+  });
+
+  // low pale seat wall with a timber top along the lawn's southern edge, in short pieces that follow the ground
+  for (let u = 11; u < 63; u += 1.7) {
+    const u1 = u + 1.7, v0 = along(EDGE, u), v1 = along(EDGE, u1);
+    kit.beam(at(u, v0, 0.1), at(u1, v1, 0.1), 0.42, 0xc9c3b6);
+    if (u % 13 < 8) kit.beam(at(u, v0, 0.36), at(u1, v1, 0.36), 0.13, 0x8d7053);
+  }
+  // broad slatted timber benches on steel frames, with a bolster rail along the back
+  for (const [u, v] of [[60.5, 13.2], [70.5, 11]]) {
+    for (let i = 0; i < 6; i++) box(u, v - 0.6 + i * 0.24, 3.4, 0.2, 0.42, 0.08, i % 2 ? 0x8b755d : 0x7d674f);
+    for (const du of [-1.3, 1.3]) { box(u + du, v, 0.14, 1.34, 0.3, 0.12, DARK); for (const dv of [-0.55, 0.55]) box(u + du, v + dv, 0.12, 0.12, -0.05, 0.36, DARK); }
+    for (const du of [-1.2, 1.2]) box(u + du, v - 0.68, 0.08, 0.08, 0.4, 0.45, STEEL);
+    box(u, v - 0.68, 2.9, 0.2, 0.82, 0.2, 0x5c554e);
+    solid(u, v, 3.4, 1.4, 0.55);
+  }
+  // tall grey lamp posts with twin flat heads
+  for (const [u, v] of [[30, 17.4], [55, 14.6], [74.5, 6], [75, -31]]) {
+    const [x, z] = W(u, v), y = G(u, v);
+    kit.cylinder(x, y - 0.1, z, 0.1, 6.8, 0x9a9da0, { seg: 6, rTop: 0.07 });
+    for (const s of [-1, 1]) {
+      kit.beam(at(u, v, 6.45), at(u + s * 0.75, v, 6.6), 0.07, 0x9a9da0);
+      box(u + s * 0.85, v, 0.55, 0.32, 6.57, 0.12, 0x77797c);
+      box(u + s * 0.85, v, 0.34, 0.2, 6.52, 0.05, 0xffe2ae, SURF.lamp);
+    }
+    solid(u, v, 0.3, 0.3, 3);
+  }
+  // blue wayfinding sign
+  box(52.6, 17, 0.1, 0.1, -0.05, 2.5, 0x14245a);
+  box(53, 17, 0.75, 0.08, 1.55, 0.95, 0x14245a);
+  box(53, 17, 0.7, 0.09, 0.75, 0.82, 0xd9d6cc);
+  solid(52.9, 17, 0.8, 0.2, 2);
+  // bike hoops with a couple of bikes
+  const wheel = new THREE.TorusGeometry(0.31, 0.028, 3, 10);
+  for (let i = 0; i < 6; i++) {
+    const u = 56.5 + i * 1.15;
+    for (const dv of [-0.33, 0.33]) box(u, 15.4 + dv, 0.06, 0.06, -0.05, 0.85, 0xb9bbbd);
+    box(u, 15.4, 0.06, 0.72, 0.78, 0.06, 0xb9bbbd);
+    solid(u, 15.4, 0.15, 0.8, 0.85);
+    if (i !== 2 && i !== 3) continue;
+    const bu = u + 0.18, col = i === 2 ? 0x2f4a3c : 0x3a3638;
+    for (const dv of [-0.5, 0.5]) kit.add(wheel, 0x231f20, 0, new THREE.Matrix4().makeRotationY(ROT + Math.PI / 2).setPosition(...at(bu, 15.4 + dv, 0.34)));
+    for (const [[a, ya], [c, yc]] of [[[-0.5, 0.34], [-0.18, 0.72]], [[-0.5, 0.34], [-0.02, 0.36]], [[-0.02, 0.36], [-0.2, 0.76]],
+      [[-0.18, 0.72], [0.32, 0.76]], [[-0.02, 0.36], [0.32, 0.76]], [[0.5, 0.34], [0.3, 0.96]]]) kit.beam(at(bu, 15.4 + a, ya), at(bu, 15.4 + c, yc), 0.035, col);
+  }
+  wheel.dispose();
+  // clipped hedge behind the hoops; mulched beds of low shrubs further west
+  for (let u = 47; u < 56; u += 1.5) box(u, 14.3, 1.55, 0.8, -0.1, 0.7, 0x5f6a33);
+  solid(51.3, 14.3, 9, 0.8, 0.7);
+  const bush = new THREE.IcosahedronGeometry(1, 0);
+  for (const [u0, u1] of [[12, 23], [28, 39], [42, 46]]) {
+    for (let u = u0; u < u1 - 0.1; u += 1.9) {
+      const w = Math.min(1.9, u1 - u), e = along(EDGE, u + w / 2) + 1.4;
+      const top = (a, c) => V3(a, c, G(a, c) - V3(a, c, 0).y + 0.05);
+      kit.quad(top(u, e), top(u + w, e), top(u + w, 17.8), top(u, 17.8), 0x54402f);
+    }
+    for (let u = u0 + 0.6, i = 0; u < u1 - 0.4; u += 0.85, i++) {
+      const v = 17 - rnd(u) * 2 * Math.min(1, (17.8 - along(EDGE, u) - 1.4) / 3), r = 0.3 + rnd(u + 3) * 0.28;
+      kit.add(bush, i % 3 ? 0x5c6b30 : 0x6f7234, 0, new THREE.Matrix4().makeScale(r * 1.2, r * 0.8, r * 1.2).setPosition(...at(u, v, r * 0.5)));
+    }
+  }
+  bush.dispose();
+  // stone balls scattered by the entry
+  const ball = new THREE.IcosahedronGeometry(1, 1);
+  for (const [u, v, r] of [[74, -2.5, 0.48], [73, -19, 0.5], [75.5, -22.5, 0.34], [74, -26, 0.52], [76.5, -28.5, 0.3], [72.5, -35, 0.46]]) {
+    kit.add(ball, 0xb3a28a, 0, new THREE.Matrix4().makeScale(r, r * 0.82, r).setPosition(...at(u, v, r * 0.7)));
+    solid(u, v, r * 1.6, r * 1.6, r * 1.5);
+  }
+  ball.dispose();
+  return colliders;
+}
 
 // Joseph Reed's two-storey Renaissance Revival front, 19.6 m of sandstone on a bluestone plinth.
 // p runs across the facade from its centre (+p = north), y is height, d is how far a part stands proud of the wall.
