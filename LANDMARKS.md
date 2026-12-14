@@ -70,3 +70,25 @@ Matches photos from ground level, no errors, triangles within budget, bench befo
 Do not commit anything. Report briefly: photos actually viewed (URL + what each changed), what is inferred without a
 photo, what is still missing or wrong, triangle count, and the snapshot paths of your final views (keep them in
 `labs/<slug>/`).
+
+## Ground levels and stairs
+The smoothed terrain has no terraces or sunken courts. Every mapped stairway is already drawn by `src/stairs.js`
+(treads and handrails following `world.ground`), so don't model those flights yourself. To give an area its real
+levels, export `terrain` beside `build`:
+
+```js
+import { flight } from '../levels.js';
+export default {
+  id, name, replaces,
+  terrain({ world, ground, b }) {           // runs before anything is built; ground here is the unpatched terrain
+    return [ { ring: [[x, z], ...], y: 1.2 },                 // flat level (y may also be (x,z) => number)
+             flight([x0, z0], [x1, z1], width, yLow, yHigh) ]; // walkable ramp under a mapped flight; later wins
+  },
+  build(...) {...}                           // world.ground now includes every patch
+};
+```
+- Patches must not cover a building footprint you don't build yourself. The mesh under a patch is 0.4 m fine, so
+  draw retaining walls (about 0.6 m thick) over each drop to hide the jagged edge, and give each a collider so the
+  player cannot step up or down it. Leave gaps in walls and colliders where stairs or paths pass.
+- Building walls should start at least 6 m below `bd.y0` if the ground beside them may be cut down.
+- `world.steps` lists the flights: `{p: [[x,z]...], w, n: step count, rail}`.
