@@ -12,4 +12,10 @@ export const LANDMARKS = [
   'electrical-eng', 'old-metallurgy',
   'alan-gilbert', 'law-building',
   'system-garden',
+  'swanston-757',
+  'building-125',
+  'tin-alley',
+  'lawn-levels',
+  'engineering-workshops',
+  'building-1888',
 ];
