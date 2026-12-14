@@ -227,6 +227,14 @@ for a in areas:
         x, z = random.uniform(min(xs), max(xs)), random.uniform(min(zs), max(zs))
         if inside(x, z, a['r']) and not near_built(x, z) and all(math.hypot(x - tx, z - tz) > 5 for tx, tz in trees):
             trees.append((x, z)); want -= 1
+# avenue the map lacks: both sides of the walk between Arts West and Old Arts
+for (ax, az), (bx, bz) in (((-32.6, -143), (-35.1, -126.8)), ((-35.1, -126.8), (-45.6, -67.9)), ((-45.6, -67.9), (-48.4, -44))):
+    L = math.hypot(bx - ax, bz - az); ux, uz = (bx - ax) / L, (bz - az) / L
+    for s in np.arange(2.0, L, 8.5):
+        for side in (-3.9, 3.9):
+            x, z = ax + ux * s - uz * side, az + uz * s + ux * side
+            if not any(inside(x + dx, z + dz, b['r']) for b in buildings for dx, dz in ((0, 0), (1.5, 0), (-1.5, 0), (0, 1.5), (0, -1.5))):
+                trees.append((x, z))
 trees = [[round(x, 1), round(z, 1)] for x, z in trees if cx0 <= x <= cx1 and cz0 <= z <= cz1]
 
 world = {'origin': [LAT0, LON0], 'bounds': [round(v, 1) for v in (cx0, cz0, cx1, cz1)], 'core': core_meta, 'outer': outer_meta,
