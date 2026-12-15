@@ -447,6 +447,7 @@ export function buildFurniture(scene, world) {
     const [ax, az] = r.p[i - 1], dx = p[0] - ax, dz = p[1] - az, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
     return Math.hypot(x - ax - dx * u, z - az - dz * u) < r.w / 2 + 0.06;
   }));
+  const soft = world.areas.filter((a) => a.k === 'grass' || a.k === 'garden' || a.k === 'wood');
   for (const r of roads) {
     if (!(r.k === 'footway' || r.k === 'pedestrian' || r.k === 'path')) continue;
     for (let i = 0; i + 1 < r.p.length; i++) {
@@ -457,6 +458,8 @@ export function buildFurniture(scene, world) {
         const at = (u, o) => [ax + tx * u - tz * o * side, az + tz * u + tx * o * side];
         const u0 = (L * k) / n, u1 = (L * (k + 1)) / n, o = r.w / 2, mid = at((u0 + u1) / 2, o - 0.1);
         if (!inCore(mid[0], mid[1]) || G.at(mid[0], mid[1], 0.2) & (BUILT | LM | FLAT | NOGO) || otherPath(mid[0], mid[1], r)) continue;
+        const out = at((u0 + u1) / 2, o + 0.5);              // edging belongs where a path meets planting, not across paving
+        if (!soft.some((a) => insideRing(out[0], out[1], a.r))) continue;
         groundQuad(at(u0, o - 0.14), at(u1, o - 0.14), at(u1, o + 0.03), at(u0, o + 0.03), 0.05, (k + i) % 2 ? 0x9a897a : 0xa59382);
       }
     }
