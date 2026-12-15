@@ -279,6 +279,13 @@ export default {
       west.panel(west.L / 2 - 0.32, west.L / 2 + 0.32, TW + 0.68, TW + 1.32, 0.1, STEEL);
     }
 
+    {                                                     // its south face, towards Mechanical Engineering
+      const f = face(HSW, r[5]);
+      f.wall(0, f.L, base, TS, storeys(f, 0.3, f.L - 0.3, TS));
+      plinth(f, 0, f.L); coping(f, 0, f.L, TS);
+      downpipe(f, 0.6, TS - 0.25); downpipe(f, f.L - 0.6, TS - 0.25);
+    }
+
     // ------------------------------------------------------------ south-west block and the linkway's west door
     {
       const f = face(r[5], r[6]), DOOR = 12.36, a = DOOR - 2.0, c = DOOR + 2.0;

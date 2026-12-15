@@ -4,6 +4,7 @@ import { U, worldMaterial, shaderMaterial, casts } from './shading.js';
 import { Kit, area, insideRing, obb, SURF } from './kit.js';
 import { PALETTE as P } from './palette.js';
 import { applyPatches, planStairs } from './levels.js';
+import { drivable, asphalted } from './roads.js';
 
 export async function loadData() {
   const [world, hbuf] = await Promise.all([
@@ -145,7 +146,11 @@ function paintGround(world, scale) {
   const road = (ctx, p, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); p.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z))); ctx.stroke(); };
   const major = /primary|secondary|tertiary|residential|unclassified/;
   for (const r of world.roads) if (major.test(r.k)) { road(g, r.p, r.w + 5, '#b7a489'); road(mg, r.p, r.w + 5, '#f00'); }
-  for (const r of world.roads) if (major.test(r.k) || r.k === 'service') { road(g, r.p, r.w, r.k === 'service' ? '#8b7f78' : '#6b6468'); road(mg, r.p, r.w, '#000'); }
+  // asphalt goes on as geometry (roads.js); cobbled and paved lanes keep their setts here
+  for (const r of world.roads) if (drivable(r)) {
+    const tar = asphalted(r);
+    road(g, r.p, r.w, tar ? '#615c59' : '#827974'); road(mg, r.p, r.w, tar ? '#000' : '#f00');
+  }
   for (const r of world.roads) if (!major.test(r.k) && r.k !== 'service') {
     const col = r.k === 'cycleway' ? '#8f6a5c' : r.k === 'steps' ? '#998a7c' : r.s === 'gravel' || r.s === 'unpaved' ? '#b59a72' : hex(P.paving);
     road(g, r.p, r.w, col); road(mg, r.p, r.w, '#f00');

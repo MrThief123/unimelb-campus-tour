@@ -3,6 +3,7 @@ import { U, createShadows } from './shading.js';
 import { loadData, buildBuildings, buildGround, loadLandmarks, createCollision } from './world.js';
 import { createTrees, createLeaves } from './nature.js';
 import { buildStairs } from './stairs.js';
+import { buildRoads } from './roads.js';
 import { buildFurniture } from './furniture.js';
 import { createSky, setTime } from './sky.js';
 import { createPlayer } from './player.js';
@@ -32,6 +33,7 @@ async function boot() {
   buildFurniture(scene, world);
   status(60, 'Laying the cobbles…'); await nextFrame();
   buildGround(scene, world, renderer, phone);
+  buildRoads(scene, world, landmarks.clear);
   status(80, 'Turning the leaves…'); await nextFrame();
   const collision = createCollision([...world.buildings.filter((b) => !landmarks.replaced.has(b.id)).map((b) => ({ r: b.r, top: b.y + b.h })), ...landmarks.colliders]);
   const trees = createTrees(scene, world, landmarks.clear, phone ? 70 : 120);

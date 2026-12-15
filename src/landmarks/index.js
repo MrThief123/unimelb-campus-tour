@@ -29,4 +29,11 @@ export const LANDMARKS = [
   'parkville-station',
   'parkville-station-south',
   'welcome-garden',
+  'biosciences-1',
+  'biosciences-2',
+  'biosciences-3',
+  'biosciences-4',
+  'building-161', 'chemical-engineering',
+  'infrastructure-eng',
+  'mechanical-eng',
 ];
