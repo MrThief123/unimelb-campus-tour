@@ -12,7 +12,11 @@ const FONT = { E: '111100110100111', N: '101111111111101', G: '111100101101111',
 export default {
   id: 'old-engineering', name: 'Old Engineering',
   replaces: ['w23766470'],
-  build({ kit, b }) {
+  terrain({ world }) {
+    for (const s of world.steps || []) if (s.id === 439088663) s.mode = 'omit';     // drawn below
+    return [];
+  },
+  build({ kit, b, ground }) {
     const bd = b('w23766470'), r = bd.r;
     const G = -1.75, base = bd.y0 - 0.6;            // G = pavement level at the west door (median y would sink it)
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -305,8 +309,66 @@ export default {
     }
     kit.flat(tr, G + 22.2, P.lead);
 
+    // ------------------------------------------------------------ the stair up to the laboratory door off the lane
+    // Street View 2017: dark stone treads between solid cheek walls with thin steel rails, climbing east to a
+    // first-floor door in the brick wing; a low capped plinth at its foot and a kerbed garden bed on its north side.
+    const stair = (() => {
+      const A = [122.3, 115.0], Z = [129.55, 113.75], W2 = 0.9;
+      const L = Math.hypot(Z[0] - A[0], Z[1] - A[1]), ux = (Z[0] - A[0]) / L, uz = (Z[1] - A[1]) / L, rot = Math.atan2(-uz, ux);
+      const at = (s, o = 0) => [A[0] + ux * s - uz * o, A[1] + uz * s + ux * o];     // o > 0 is south
+      const n = 20, run = L - 1.3, y0 = ground(...A), rise = 3.5, top = y0 + rise, foot = y0 - 0.3;
+      const P3 = (s, o, y) => { const [x, z] = at(s, o); return V(x, y, z); };
+      const block = (s0, s1, o, w, ya, yb, c, surf = 0) => { const [x, z] = at((s0 + s1) / 2, o); kit.box(x, ya, z, s1 - s0, yb - ya, w, c, { rot, surf }); };
+      for (let i = 0; i < n; i++) {
+        const s0 = run * i / n, h = y0 + rise * (i + 1) / n;
+        block(s0, s0 + run / n + 0.01, 0, 2 * W2, foot, h, i % 2 ? 0x55555b : 0x5d5d63);
+        block(s0, s0 + 0.08, 0, 2 * W2, h - 0.03, h + 0.006, 0xa7a49c);
+      }
+      block(run, L, 0, 2 * W2, foot, top, 0x5d5d63);
+      for (const side of [-1, 1]) {
+        const o = side * (W2 + 0.11), ny = V(-uz * side, 0, ux * side), h0 = y0 + 0.55, h1 = top + 0.3;
+        for (const k of [-0.11, 0.11]) {                                           // cheek wall faces
+          const out = k * side > 0 ? ny : ny.clone().negate();
+          kit.quad(P3(0, o + k, foot), P3(run, o + k, foot), P3(run, o + k, h1), P3(0, o + k, h0), 0xa89c8c, 0, out);
+          kit.quad(P3(run, o + k, foot), P3(L, o + k, foot), P3(L, o + k, h1), P3(run, o + k, h1), 0xa89c8c, 0, out);
+        }
+        kit.quad(P3(0, o - 0.14, h0), P3(run, o - 0.14, h1), P3(run, o + 0.14, h1), P3(0, o + 0.14, h0), 0x7c746a, 0, V(0, 1, 0));
+        kit.quad(P3(run, o - 0.14, h1), P3(L, o - 0.14, h1), P3(L, o + 0.14, h1), P3(run, o + 0.14, h1), 0x7c746a, 0, V(0, 1, 0));
+        kit.quad(P3(0, o - 0.11, foot), P3(0, o + 0.11, foot), P3(0, o + 0.11, h0), P3(0, o - 0.11, h0), 0xa89c8c, 0, V(-ux, 0, -uz));
+        const rail = [[0, h0], [run, h1], [L - 0.1, h1]];
+        for (let i = 0; i < 2; i++) kit.beam(P3(rail[i][0], o, rail[i][1] + 0.55).toArray(), P3(rail[i + 1][0], o, rail[i + 1][1] + 0.55).toArray(), 0.055, 0x8b9096);
+        for (let k = 0; k <= 5; k++) { const s = run * k / 5, h = h0 + (h1 - h0) * k / 5; kit.beam(P3(s, o, h).toArray(), P3(s, o, h + 0.55).toArray(), 0.035, 0x8b9096); }
+      }
+      // door in the wing wall at the head
+      const dx = 129.58, dz = 113.8, dr = Math.atan2(5.7, 0.82);
+      kit.box(dx - 0.04, top, dz, 1.3, 2.4, 0.14, 0xe2d8c2, { rot: dr });
+      kit.box(dx - 0.1, top, dz, 1.02, 2.22, 0.1, GREEN, { rot: dr });
+      kit.box(dx - 0.16, top + 1.15, dz, 0.7, 0.8, 0.03, PANE, { rot: dr, surf: SURF.glass });
+      // plinth at the foot
+      block(-1.0, 0.3, -(W2 + 0.11), 0.55, foot, y0 + 0.34, 0x6d6560);
+      block(-1.02, 0.3, -(W2 + 0.11), 0.6, y0 + 0.34, y0 + 0.4, 0x45434a);
+      return { r: [at(0, -W2 - 0.25), at(L, -W2 - 0.25), at(L, W2 + 0.25), at(0, W2 + 0.25)], top: top + 1.2 };
+    })();
+    const BED = [[118.6, 110.2], [120.8, 111.7], [122.7, 113.6], [126.6, 112.9], [126.6, 111.15], [122.5, 110.55]];
+    BED.forEach((p, i) => {
+      const q = BED[(i + 1) % BED.length], x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2;
+      kit.box(x, ground(x, z) - 0.2, z, Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.05, 0.36, 0.16, 0xa8714f, { rot: Math.atan2(-(q[1] - p[1]), q[0] - p[0]), surf: SURF.brick });
+    });
+    kit.flat(BED, ground(122.5, 112) + 0.1, 0x5a4232);
+    const leaf = (x, y, z, rad, c, sy = 0.75) => kit.add(new THREE.IcosahedronGeometry(rad, 0), c, 0,
+      new THREE.Matrix4().makeRotationY(x * 7 + z).scale(V(1, sy, 1)).setPosition(x, y, z));
+    for (const [x, z, rad] of [[120.3, 110.9, 0.42], [121.6, 111.7, 0.5], [123.1, 112.4, 0.46], [124.4, 112.0, 0.55], [125.7, 112.0, 0.5], [123.8, 111.2, 0.4]]) {
+      leaf(x, ground(x, z) + 0.35, z, rad, x > 123 ? 0x4f6130 : 0x67702e);
+    }
+    {
+      const x = 122.0, z = 111.6, g = ground(x, z);
+      for (const [a, c] of [[-0.5, -0.25], [0.45, 0.1], [0.05, -0.45]]) kit.beam([x, g, z], [x + a, g + 2.9, z + c], 0.11, 0x57453a);
+      for (const [a, y, c, rad] of [[-0.6, 3.1, -0.2, 0.75], [0.6, 3.0, 0.1, 0.7], [0, 3.7, -0.3, 0.8], [0.1, 3.0, 0.5, 0.55]]) leaf(x + a, g + y, z + c, rad, 0x6d7a32, 0.8);
+      kit.cylinder(123.6, ground(123.6, 112.9), 112.9, 0.09, 0.9, 0x2e2c30, { seg: 7 });
+    }
+
     return {
-      colliders: [{ r, top: G + 15.5 }],
+      colliders: [{ r, top: G + 15.5 }, stair, { r: BED, top: ground(122.5, 112) + 1 }],
       clear: [r, [[84, 72], [103, 72], [103, 95], [84, 95]]],   // keep the west door in view
     };
   },
