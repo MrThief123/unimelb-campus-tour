@@ -34,4 +34,5 @@ export const LANDMARKS = [
   'building-161',
   'chemical-engineering',
   'biosciences-3',
+  'biosciences-4',
 ];
