@@ -14,7 +14,9 @@ const TY = 4.45;                                   // terrace and forecourt: the
 const BRICK = 0xb98a5c, BRICK_D = 0x9a6c46, COPE = 0xc79a6a, CONC = 0x968f85, CONC_D = 0x7f7971, IRON = 0x2c2a2e;
 const PAVE = 0x988d84, BAND = 0xb57c58, LAWN = 0x7f8438, ASPHALT = 0x625c5b, KERB = 0xa8a299, YELLOW = 0xd2a632;
 const WHITE = 0xe9e5da, SOIL = 0x6d4a34, ROCK = 0x8c8378, DARK = 0x2b2828, NAVY = 0x14285a;
-const OMIT = [1112643435, 32296438, 1112643433, 32653445, 1201594095, 1201729340, 1201729341];
+// 282188247: four mapped steps on the walk between this hall and Building 193. The ground is level there, so they
+// drew as slabs lying on the paving.
+const OMIT = [1112643435, 32296438, 1112643433, 32653445, 1201594095, 1201729340, 1201729341, 282188247];
 
 const clamp = (t) => Math.max(0, Math.min(1, t));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -421,8 +423,17 @@ export default {
       [0xd86a2c, 0xc23a2e, 0xe0b53a, 0x2f8f86, 0x1f4f3c].forEach((c, k) => {
         for (let i = 0; i < 3; i++) mural(97.4 + i * 2.6 + k * 0.45, 97.56 + i * 2.6 + k * 0.45, 0.45, 1.95, k % 2 ? 0.55 : -0.35, c, 0.04 + k * 0.004);
       });
-      run([97, -10.4], [97, -14.2], 0.3, (x, z) => base(x, z) - 0.3, () => SOFFIT, 0x4c4240);
-      block([97, -10.4], [97, -14.2]);
+      // the walk's side of the deck: the same concrete parapet and fascia as on the road side, on brick at both ends
+      // of the way through (without it the deck read as a thin slab hanging in the air)
+      for (const [a, b] of [[[97, -23.5], [97, -10.4]]]) {
+        slab(a, b, 0.3, [SOFFIT - 0.05, SOFFIT - 0.05], [HEAD, HEAD], CONC);
+        slab(a, b, 0.38, [HEAD, HEAD], [HEAD + 0.08, HEAD + 0.08], 0xb8b1a5);
+        slab(a, b, 0.36, [SOFFIT - 0.12, SOFFIT - 0.12], [SOFFIT + 0.08, SOFFIT + 0.08], WHITE);
+      }
+      for (const [z0, z1] of [[-10.4, -14.2], [-18.6, -23.5]]) {
+        run([97, z0], [97, z1], 0.3, (x, z) => base(x, z) - 0.3, () => SOFFIT, BRICK);
+        block([97, z0], [97, z1]);
+      }
       block([97, inner - 0.15], [105.4, inner - 0.15], 0.2);
       block([105.4, -18.9], [108.3, -23]);
       for (const [x, z] of [[104.3, -9.5], [97.4, -18.3], [101.8, -18.3]]) {

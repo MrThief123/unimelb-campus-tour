@@ -216,8 +216,34 @@ export default {
       kit.add(new THREE.IcosahedronGeometry(0.62, 0), u > 10 && u < 11 ? 0x8a6a2c : 0x6e6c30, 0, new THREE.Matrix4().setPosition(q.x, q.y, q.z));
     }
 
+    // South: the raised bed of glossy shrubs and silver birches between the walk and the hall (photosphere, 2017)
+    const bed = rect(-W + 0.3, -7.6, S + 0.1, S + 3.5);
+    for (let i = 0; i < 4; i++) {
+      const p = bed[i], q = bed[(i + 1) % 4], n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 3);
+      for (let k = 0; k < n; k++) {
+        const a = [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n], c = [p[0] + (q[0] - p[0]) * (k + 1) / n, p[1] + (q[1] - p[1]) * (k + 1) / n];
+        const x = (a[0] + c[0]) / 2, z = (a[1] + c[1]) / 2;
+        kit.box(x, ground(x, z) - 0.2, z, Math.hypot(c[0] - a[0], c[1] - a[1]) + 0.04, 0.52, 0.24, BRICK, { rot: Math.atan2(-(c[1] - a[1]), c[0] - a[0]), surf: SURF.brick });
+      }
+    }
+    const leaf = (x, yy, z, r, c, sy) => kit.add(new THREE.IcosahedronGeometry(r, 0), c, 0,
+      new THREE.Matrix4().makeRotationY(x * 5 + z).scale(new THREE.Vector3(1, sy, 1)).setPosition(x, yy, z));
+    for (let i = 0; i < 24; i++) {
+      const e = -W + 0.9 + (i % 12) * 1.03 + (i > 11 ? 0.45 : 0), s = S + (i > 11 ? 2.6 : 1.1) + ((i * 7) % 5) * 0.08;
+      const [x, z] = at(e, s), r = 0.66 + ((i * 3) % 4) * 0.09;
+      leaf(x, gl(e, s) + 0.55 + ((i * 5) % 3) * 0.12, z, r, [0x46602c, 0x55682e, 0x687032][(i * 2) % 3], 0.95);
+    }
+    for (const [e, s, h] of [[-18.2, 1.7, 8.5], [-15.1, 2.4, 7.2], [-12.4, 1.4, 9], [-9.2, 2.2, 7.6], [-5.6, 4.0, 8], [-2.6, 4.4, 6.8]]) {
+      const [x, z] = at(e, S + s), g = gl(e, S + s);
+      kit.beam([x, g - 0.2, z], [x + 0.25, g + h * 0.8, z - 0.15], 0.15, 0xd9d5c8);
+      for (const k of [0.2, 0.36, 0.52]) kit.box(x + 0.31 * k, g + h * k, z - 0.19 * k, 0.17, 0.06, 0.17, 0x58524c);
+      for (const [dx, dy, dz, r] of [[0.25, 0, 0, 0.75], [0.8, -0.9, 0.3, 0.55], [-0.4, -0.6, -0.3, 0.6], [0.2, -1.7, 0.5, 0.45], [0.2, 1.0, -0.2, 0.45]]) {
+        leaf(x + dx, g + h * 0.8 + dy, z + dz, r, dy > 0 ? 0xd9b23c : 0xc09a34, 1.2);
+      }
+    }
+
     return {
-      colliders: [rect(-W, 0, 0, S), pod, annex, rect(-W + 8.5, -W + 12.2, -1.5, 0), ...posts],
+      colliders: [bed, rect(-W, 0, 0, S), pod, annex, rect(-W + 8.5, -W + 12.2, -1.5, 0), ...posts],
       clear: [rect(-W - 3, 1.5, -2, S + 4)],
     };
   },
