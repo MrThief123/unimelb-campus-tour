@@ -49,3 +49,6 @@ Fifth pass: Wilson Avenue, the Raymond Priestley Building and its forecourt, the
 Lawn, the Medical Building, the south face of the Glyn Davis Building, Old Agriculture, the tennis and netball courts,
 Parkville Station and the Welcome Garden, and University Square with FBE, The Spot, the Business School and
 Graduate House.
+
+Sixth pass: carriageways as geometry with kerbs, lane lines and crossings; Building 161, Chemical, Infrastructure and
+Mechanical Engineering, and the four BioSciences buildings.
